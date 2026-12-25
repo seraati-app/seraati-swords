@@ -441,7 +441,7 @@
       var d = e.x - soldiers[i].x;
       if (d > 0 && d < bd){ bd = d; best = soldiers[i]; }
     }
-    return (best && bd < e.reach + 16) ? best : null;
+    return (best && bd < e.reach + 6) ? best : null;
   }
 
   function updateSoldiers(dt){
@@ -451,13 +451,13 @@
       var t = nearestTo(s.x);
       var tx;
       if (t && Math.abs(t.x - s.x) < 400) tx = t.x - (t.x > s.x ? 40 : -40);
-      else tx = hero.x - (i % 2 === 0 ? 46 : -46);
+      else tx = hero.x - (i % 2 === 0 ? 34 : -34);
       var d = tx - s.x;
       if (Math.abs(d) > 5){
         var step = Math.min(132 * dt, Math.abs(d));
         s.x += Math.sign(d) * step; s.walk += step * 0.08;
       }
-      s.x = clamp(s.x, FORT_FRONT + 8, WW - 24);
+      s.x = clamp(s.x, FORT_FRONT + 8, WW - 40);
       s.cd -= dt;
       if (t && Math.abs(t.x - s.x) < 48 && s.cd <= 0){
         s.cd = 0.8;
@@ -554,7 +554,7 @@
       if (Math.random() < 0.4) spawnParts(FORT_FRONT - 6, groundY - 30, 1, '#f0d9a8', 60);
     } else {
       hero.vx = dx * HERO_SPEED;
-      hero.x = clamp(hero.x + hero.vx * dt, FORT_FRONT + (pcart.alive ? 44 : 18), WW - 56);
+      hero.x = clamp(hero.x + hero.vx * dt, FORT_FRONT + (pcart.alive ? 44 : 18), WW - 70);
       if (dx !== 0) hero.walk += dt * 9;
     }
 
@@ -617,7 +617,7 @@
       } else {
         var isCart = e.type === 'cart';
         var cartBlocking = pcart.alive && e.x > pcart.x && (e.x - pcart.x) < e.reach + 10;
-        var heroBlocking = toHero > 0 && Math.abs(toHero) < e.reach + 16;
+        var heroBlocking = toHero > 0 && Math.abs(toHero) < e.reach + 8;
         var sol = soldierInFrontOf(e);
         var atFort = (e.x - FORT_FRONT) < e.reach + 12;
         if (!heroBlocking && !sol && !cartBlocking && !atFort){
@@ -630,7 +630,7 @@
             e.windup -= dt;
             if (e.windup <= 0){
               e.atkCd = isCart ? 2.4 : (e.type === 'heavy' ? 1.5 : 1.15);
-              if (heroBlocking && Math.abs(hero.x - e.x) < e.reach + 14) hurtHero(e.dmg);
+              if (heroBlocking && Math.abs(hero.x - e.x) < e.reach + 12) hurtHero(e.dmg);
               else if (sol) damageSoldier(sol, e.dmg);
               else if (cartBlocking) damageCart(isCart ? e.dmg + 6 : e.dmg);
               else if ((e.x - FORT_FRONT) < e.reach + 20) hurtFort(e.fdmg);
@@ -1241,7 +1241,7 @@
   resize();
   window.addEventListener('resize', function(){
     resize();
-    hero.x = clamp(hero.x || FORT_FRONT + 60, FORT_FRONT + 18, WW - 56);
+    hero.x = clamp(hero.x || FORT_FRONT + 60, FORT_FRONT + 18, WW - 70);
   });
   hero.x = Math.round(FORT_FRONT + 60);
   paintHud();

@@ -23,6 +23,7 @@ var p  = cv.getContext('2d');
 
 // عالم واسع تتحرك فيه الكاميرا يمين وشمال
 var worldW = 1800, castleX = 80, wallX = 260, enemySpawnX = worldW - 60;
+var campBackX = -1.7, campY0 = -6.2, campY1 = 11.2;
 
 var s = 1, vw = 800, vh = 400, camX = 0, ready = false, lastT = 0, clock = 0;
 
@@ -466,9 +467,9 @@ function triangle(c, x1, y1, x2, y2, x3, y3) {
 function updateCam(dt) {
   if (followT > 0) { followT -= dt; return; }
   var fighting = inBattle && !battleOver;
-  var midG = castleX + 190;
-  var zWant = 0.82;
-  var ax = 0.33, ay = 0.50;
+  var midG = castleX + 100;
+  var zWant = 0.72;
+  var ax = 0.40, ay = 0.50;
   if (fighting) {
     var lead = wallX;
     for (var q = 0; q < units.length; q++) {
@@ -613,6 +614,8 @@ function drawWorld(c) {
 
   drawGroundDetail(c);
   drawDecorBack(c);
+  drawCourtyard(c);
+  drawWallBack(c);
   drawCastle(c);
   drawWall(c);
   drawDecorFront(c);
@@ -662,34 +665,63 @@ function drawCastle(c) {
   c.closePath(); c.fill();
 }
 
+function drawCourtyard(c) {
+  var gx0 = wallX / PX_PER_TILE;
+  var A = isoPt(campBackX, campY0), B = isoPt(gx0, campY0), C = isoPt(gx0, campY1), D = isoPt(campBackX, campY1);
+  p.fillStyle = 'rgba(198,164,116,0.30)';
+  c.beginPath(); c.moveTo(A.x, A.y); c.lineTo(B.x, B.y); c.lineTo(C.x, C.y); c.lineTo(D.x, D.y); c.closePath(); c.fill();
+  p.strokeStyle = 'rgba(120,88,50,0.16)';
+  p.lineWidth = 1;
+  for (var q = 0; q < 5; q++) {
+    var u = (q + 1) / 6;
+    var P1 = isoPt(campBackX + (gx0 - campBackX) * u, campY0), P2 = isoPt(campBackX + (gx0 - campBackX) * u, campY1);
+    c.beginPath(); c.moveTo(P1.x, P1.y); c.lineTo(P2.x, P2.y); c.stroke();
+  }
+}
+
+function wallBlock(c, gx, gy, h, ratio, seed) {
+  isoBlock(c, gx, gy, 0.9, 0.9, h, '#e2d3b8', '#cbb89a', '#b09e83');
+  isoBlock(c, gx - 0.02, gy + 0.12, 0.94, 0.36, h + 11, '#f0e4cc', '#dbcdb2', '#c3b295');
+  if (ratio < 0.75 && hash2(seed, 7) > 0.6) {
+    p.strokeStyle = 'rgba(90,70,45,0.45)';
+    p.lineWidth = 1.5;
+    var b1 = isoPt(gx, gy + 0.9);
+    c.beginPath();
+    c.moveTo(b1.x, b1.y - h * 0.7);
+    c.lineTo(b1.x + 6, b1.y - h * 0.45);
+    c.lineTo(b1.x - 2, b1.y - h * 0.25);
+    c.stroke();
+  }
+}
+
+function drawWallBack(c) {
+  var gx0 = wallX / PX_PER_TILE;
+  var h = wallHeight() * 0.9;
+  var ratio = Math.max(0, Math.min(1, wallHp / maxWall()));
+  var k;
+  for (k = campY0; k < campY1 - 0.3; k += 0.9) wallBlock(c, campBackX, k, h, ratio, k * 3 + 1);
+  for (k = campBackX; k < gx0 - 0.3; k += 0.9) wallBlock(c, k, campY0, h, ratio, k * 5 + 2);
+  for (k = campBackX; k < gx0 - 0.3; k += 0.9) wallBlock(c, k, campY1 - 0.9, h, ratio, k * 7 + 3);
+  drawTowerAt(c, campBackX - 0.2, campY0 - 0.2, h);
+  drawTowerAt(c, campBackX - 0.2, campY1 - 1.0, h);
+}
+
 function drawWall(c) {
   var gx = wallX / PX_PER_TILE;
   var h = wallHeight() * 0.9;
   var ratio = Math.max(0, Math.min(1, wallHp / maxWall()));
 
-  for (var gy = -4; gy <= 9; gy++) {
-    var isGate = (gy === 2 || gy === 3);
+  for (var gy = campY0; gy < campY1 - 0.3; gy += 0.9) {
+    var isGate = (gy > 1.6 && gy < 3.4);
     var hh = isGate ? h * 0.55 : h;
     if (isGate) {
       isoBlock(c, gx, gy, 0.9, 0.9, hh, '#b9a482', '#a58f6d', '#8e7a5c');
       continue;
     }
-    isoBlock(c, gx, gy, 0.9, 0.9, hh, '#e2d3b8', '#cbb89a', '#b09e83');
-    isoBlock(c, gx - 0.02, gy + 0.12, 0.94, 0.36, hh + 11, '#f0e4cc', '#dbcdb2', '#c3b295');
-
-    if (ratio < 0.75 && hash2(gy, 7) > 0.6) {
-      p.strokeStyle = 'rgba(90,70,45,0.45)';
-      p.lineWidth = 1.5;
-      var b1 = isoPt(gx, gy + 0.9);
-      c.beginPath();
-      c.moveTo(b1.x, b1.y - hh * 0.7);
-      c.lineTo(b1.x + 6, b1.y - hh * 0.45);
-      c.lineTo(b1.x - 2, b1.y - hh * 0.25);
-      c.stroke();
-    }
+    wallBlock(c, gx, gy, hh, ratio, gy * 11 + 4);
   }
 
-  var gp = isoPt(gx + 0.45, 3.5);
+  var gp = isoPt(gx + 0.45, 3.0);
   p.fillStyle = '#3a2412';
   c.beginPath();
   c.moveTo(gp.x - 14, gp.y - 8);
@@ -700,8 +732,8 @@ function drawWall(c) {
   p.fillStyle = '#6b4a2a';
   c.fillRect(gp.x - 10, gp.y - 40, 20, 4);
 
-  drawTowerAt(c, gx, -4.6, h);
-  drawTowerAt(c, gx, 9.2, h);
+  drawTowerAt(c, gx, campY0 - 0.2, h);
+  drawTowerAt(c, gx, campY1 - 1.0, h);
 }
 
 function drawTowerAt(c, gx, gy, h) {

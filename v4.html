@@ -1638,20 +1638,20 @@ function box(w, h, d, color, x, y, z, parent) {
   return m;
 }
 
-function crenel(x0, z0, len, along, y, w) {
+function crenel(x0, z0, len, along, y, w, parent) {
   const n = Math.max(2, Math.round(len / 1.1));
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n;
     const px = along === 'x' ? x0 - len / 2 + len * t : x0;
     const pz = along === 'z' ? z0 - len / 2 + len * t : z0;
-    box(w, 0.5, w, 0xefe3c8, px, y, pz);
+    box(w, 0.5, w, 0xefe3c8, px, y, pz, parent);
   }
 }
 
 function buildFort() {
   const g = new THREE.Group();
-  g.position.set(0, 0, -42);
-  g.scale.setScalar(1.9);
+  g.position.set(0, 0, -38);
+  g.scale.setScalar(1.2);
   scene.add(g);
   const stone = 0xd7c6a4, stone2 = 0xc7b493, stone3 = 0xe6d8bb;
   const W = 19, D = 14, H = 2.8;
@@ -1713,7 +1713,7 @@ function buildGround() {
 }
 
 function buildBanners() {
-  const spots = [[-13.5, -23], [13.5, -23], [-7, -26], [7, -26]];
+  const spots = [[-13.5, -24], [13.5, -24], [-7, -26.5], [7, -26.5]];
   spots.forEach(function (s) {
     const g = new THREE.Group();
     g.position.set(s[0], 0, s[1]);
@@ -1736,7 +1736,7 @@ function init() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color('#a9cbe4');
   scene.fog = new THREE.Fog(0xc9dbe6, 70, 260);
-  camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 900);
+  camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 900);
   camera.position.set(0, 3.6, -13);
   camera.lookAt(lookAt);
 
@@ -1852,12 +1852,12 @@ function update(dt) {
   }
   const OV = window.__camOV;
   const targetPos = OV ? tmpV.set(OV[0], OV[1], OV[2])
-    : (fighting ? tmpV.set(-7.5, 2.7, leadZ - 6.5) : tmpV.set(0, 3.6, -1.5));
+    : (fighting ? tmpV.set(-7.5, 2.7, leadZ - 6.5) : tmpV.set(0, 5.5, 3));
   camBase.lerp(targetPos, Math.min(1, dt * 3));
   camera.position.copy(camBase);
   camera.position.x += Math.sin(t * 0.35) * 0.22;
   const lookTarget = OV ? new THREE.Vector3(OV[3], OV[4], OV[5])
-    : (fighting ? new THREE.Vector3(2.5, 1.7, leadZ + 9) : new THREE.Vector3(0, 2.6, -30));
+    : (fighting ? new THREE.Vector3(2.5, 1.7, leadZ + 9) : new THREE.Vector3(0, 2.6, -22));
   lookAt.lerp(lookTarget, Math.min(1, dt * 3));
   camera.lookAt(lookAt);
 }

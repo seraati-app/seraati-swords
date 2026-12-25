@@ -100,10 +100,10 @@ function onSizeChanged() {
     startBattleIdle();
     initDetails();
     loadGame();
-    var c0 = isoOf(castleX + 150, 2.5);
-    cam.z = 0.85;
-    cam.x = vw * 0.36 - c0.x * cam.z;
-    cam.y = vh * 0.62 - c0.y * cam.z;
+    var c0 = isoOf(castleX + 190, 2.0);
+    cam.z = 0.82;
+    cam.x = vw * 0.33 - c0.x * cam.z;
+    cam.y = vh * 0.50 - c0.y * cam.z;
   }
 }
 window.addEventListener('resize', onSizeChanged);
@@ -581,11 +581,11 @@ function drawWorld(c) {
   if (!inBattle) {
     shown = [];
     for (var gi = 0; gi < 6; gi++) {
-      shown.push({ u: gi % 3 === 1 ? 'ARC' : 'INF', side: 0, x: 150 + gi * 34, lane: 1 + (gi % 3) * 1.4,
+      shown.push({ u: gi % 3 === 1 ? 'ARC' : 'INF', side: 0, x: 300 + gi * 26, lane: -1 + (gi % 4) * 1.3,
         hp: 1, maxHp: 1, attacking: false, phase: gi * 1.3 });
     }
     for (var ei = 0; ei < 3; ei++) {
-      shown.push({ u: ei === 1 ? 'ARC' : 'INF', side: 1, x: 300 + ei * 40, lane: 4 + ei * 0.9,
+      shown.push({ u: ei === 1 ? 'ARC' : 'INF', side: 1, x: 640 + ei * 40, lane: 1 + ei * 1.2,
         hp: 1, maxHp: 1, attacking: false, phase: ei * 2.1 });
     }
   }

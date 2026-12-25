@@ -1606,8 +1606,8 @@ function gameZ(gx) { return (gx - 200) / 30 - 8; }
 function garrison() {
   const list = [];
   for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 12; c++) {
-      list.push({ side: 0, hp: 1, bx: (c - 5.5) * 1.7, wz: -8 - r * 2.0 });
+    for (let c = 0; c < 9; c++) {
+      list.push({ side: 0, hp: 1, bx: (c - 4) * 2.35, wz: -9 - r * 2.2 });
     }
   }
   return list;
@@ -1670,7 +1670,7 @@ function buildScenery(g) {
     return c;
   };
 
-  const Z = -34, HW = 16, HD = 11;
+  const Z = -40, HW = 16, HD = 11;
   const wl = bboxOf(g.wall).x;
   const wallScale = 6.4 / wl;
 
@@ -1723,7 +1723,7 @@ function init() {
   scene.background = new THREE.Color('#9fc3e0');
   scene.fog = new THREE.Fog(0xc4d8e6, 90, 320);
 
-  camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 900);
+  camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 900);
   camera.position.copy(camBase);
   camera.lookAt(lookAt);
 
@@ -1802,7 +1802,7 @@ function update(dt) {
     } else {
       list = garrison();
     }
-    const offs = [[-0.42, -0.30], [0.42, -0.30], [-0.42, 0.34], [0.42, 0.34]];
+    const offs = [[-0.62, -0.40], [0.62, -0.40], [-0.62, 0.44], [0.62, 0.44]];
     let nk = 0, ns = 0;
     for (let i = 0; i < list.length; i++) {
       const u = list[i];
@@ -1841,11 +1841,11 @@ function update(dt) {
     }
   }
   const targetPos = OV ? tmpV.set(OV[0], OV[1], OV[2])
-    : (fighting ? tmpV.set(-6, 3.4, leadZ - 9) : tmpV.set(0, 9, 18));
+    : (fighting ? tmpV.set(-7, 3.6, leadZ - 11) : tmpV.set(0, 6.5, 10));
   camBase.lerp(targetPos, Math.min(1, dt * 2.5));
   camera.position.copy(camBase);
   const lookTarget = OV ? new THREE.Vector3(OV[3], OV[4], OV[5])
-    : (fighting ? new THREE.Vector3(2, 2.2, leadZ + 10) : new THREE.Vector3(0, 3, -28));
+    : (fighting ? new THREE.Vector3(2, 2.2, leadZ + 11) : new THREE.Vector3(0, 2.2, -26));
   lookAt.lerp(lookTarget, Math.min(1, dt * 2.5));
   camera.lookAt(lookAt);
 }

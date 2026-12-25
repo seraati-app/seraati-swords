@@ -145,6 +145,21 @@ function tickBattle(dt){
       f.x+=(foe.x>f.x?1:-1)*u.speed*dt;
     }
   }
+  for(var a=0;a<fighters.length;a++){
+    var fa=fighters[a];
+    for(var b2=a+1;b2<fighters.length;b2++){
+      var fb=fighters[b2];
+      if(Math.abs((fa.y||0)-(fb.y||0))>6)continue;
+      var dd=fb.x-fa.x;
+      var minGap=(fa.side===fb.side)?44:22;
+      if(Math.abs(dd)<minGap){
+        var push=(minGap-Math.abs(dd))*0.5*((dd>=0)?1:-1);
+        fa.x-=push*0.6;fb.x+=push*0.6;
+      }
+    }
+    fa.x=Math.max(10,Math.min(LW-10,fa.x));
+  }
+
   fighters=fighters.filter(function(x){return x.hp>0;});
   var pl=false,en=false;
   for(var m=0;m<fighters.length;m++){if(fighters[m].side===0)pl=true;else en=true;}
@@ -280,7 +295,7 @@ function iconBadge(kind,cx,cy,size,badge){
 }
 
 // ---------------- background ----------------
-function groundY(){return Math.round(LH*0.72);}
+function groundY(){return Math.round(LH*0.68);}
 function drawSky(){
   var gy=groundY();
   var g=ctx.createLinearGradient(0,0,0,gy);
@@ -335,6 +350,19 @@ function drawGround(){
   for(var k=0;k<10;k++){
     var sx=((k*137)%1000)/1000*LW, sy=gy+10+((k*53)%40);
     ctx.beginPath();ctx.ellipse(sx,sy,5,2,0,0,6.284);ctx.fill();
+  }
+  ctx.strokeStyle='rgba(60,38,18,0.45)';ctx.lineWidth=1.6;ctx.lineCap='round';
+  for(var q=0;q<7;q++){
+    var ax=((q*173)%1000)/1000*LW, ay=gy+26+((q*61)%70);
+    ctx.beginPath();ctx.moveTo(ax-6,ay+3);ctx.lineTo(ax+7,ay-4);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(ax+7,ay-4);ctx.lineTo(ax+3,ay-5);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(ax+7,ay-4);ctx.lineTo(ax+7,ay);ctx.stroke();
+  }
+  ctx.strokeStyle='rgba(90,120,60,0.35)';
+  for(var g2=0;g2<9;g2++){
+    var gx=((g2*211)%1000)/1000*LW, gyy=gy+18+((g2*47)%60);
+    ctx.beginPath();ctx.moveTo(gx,gyy);ctx.lineTo(gx-2,gyy-6);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(gx,gyy);ctx.lineTo(gx+2,gyy-7);ctx.stroke();
   }
 }
 
@@ -438,7 +466,7 @@ function teamColors(side){
 function drawFighter(f){
   if(f.hp<=0)return;
   var u=unitById(f.u);
-  var k=2.1*(u.id==='CAV'?1.06:1);
+  var k=2.0*(u.id==='CAV'?1.06:1);
   var dir=f.side===0?1:-1;
   var c=teamColors(f.side);
   var bob=f.lunge>0?0:Math.sin(f.ph)*1.6;
@@ -536,6 +564,22 @@ function drawBattle(){
   txt('العدو',LW*0.84,120,12,'#A32A22','center',700);
 
   var gy=groundY();
+
+  // distant fortress on the horizon (fills the sky, sets the theme)
+  ctx.save();
+  ctx.globalAlpha=0.28;
+  var fx=LW*0.66, fw=LW*0.30, fh=96;
+  ctx.fillStyle='#6B4A2C';
+  ctx.fillRect(fx,gy-fh+30,fw,fh-30);
+  ctx.fillRect(fx+6,gy-fh,fw*0.22,fh);
+  ctx.fillRect(fx+fw-fw*0.22-6,gy-fh,fw*0.22,fh);
+  for(var m=0;m<5;m++){ctx.fillRect(fx+fw*0.30+m*(fw*0.09),gy-fh-10,fw*0.055,12);}
+  for(var w2=0;w2<3;w2++){ctx.fillRect(fx+fw*0.40+w2*fw*0.09,gy-fh*0.55,fw*0.045,fh*0.18);}
+  ctx.fillRect(fx+fw*0.44,gy-34,fw*0.12,34);
+  ctx.fillStyle='#8C3C1E';
+  ctx.beginPath();ctx.moveTo(fx+fw*0.24,gy-fh);ctx.lineTo(fx+fw*0.24,gy-fh-26);ctx.lineTo(fx+fw*0.36,gy-fh-16);ctx.closePath();ctx.fill();
+  ctx.restore();
+
   for(var t=0;t<4;t++){
     var tx=LW*(0.58+t*0.11), tw=13+t%2*4, th=15+t%2*6;
     poly([[tx-tw,gy-30],[tx,gy-30-th],[tx+tw,gy-30]],'rgba(140,60,30,0.55)');

@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1a1108">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%231a1108'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<title>حرب الحصن — القرية والجيش</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#1a1108;
+    font-family:"Noto Kufi Arabic","Segoe UI",system-ui,-apple-system,Tahoma,sans-serif;
+    touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #rot{position:fixed;left:0;right:0;bottom:6px;text-align:center;color:#f7ecd6;font-size:11px;opacity:.45;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="rot" style="display:none">لفّ التليفون بالعرض تبقى أوسع</div>
+<script>
+(function(){
+'use strict';
+var cv = document.getElementById('c'), ctx = cv.getContext('2d', {alpha:false});
+var W=390,H=844,S=1,DPR=1;
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  S = H/600;
+  layout();
+}
+function layout(){
+  // rows start under the top bar; bottom nav is fixed to the screen bottom
+  rowY = 76*S;
+}
+
+// ---------- data (same numbers as the Kotlin build) ----------
+var RES = ['WOOD','STONE','FOOD','GOLD'];
+var RES_LABEL = {WOOD:'خشب', STONE:'حجر', FOOD:'طعام', GOLD:'ذهب'};
+var BLD = [
+  {id:'FARM',    label:'مزرعة',  res:'FOOD'},
+  {id:'LUMBER',  label:'حطابة',  res:'WOOD'},
+  {id:'QUARRY',  label:'محجر',   res:'STONE'},
+  {id:'MINE',    label:'منجم',   res:'GOLD'},
+  {id:'BARRACKS',label:'ثكنة',   res:null}
+];
+var UNITS = [
+  {id:'INF', label:'مشاة', hp:60, dmg:8,  range:28,  speed:40, cost:{FOOD:20,WOOD:10}, need:1},
+  {id:'ARC', label:'رماة', hp:35, dmg:7,  range:150, speed:45, cost:{FOOD:15,WOOD:20}, need:2},
+  {id:'CAV', label:'فرسان',hp:80, dmg:12, range:30,  speed:95, cost:{FOOD:30,GOLD:15}, need:3}
+];
+var HEROES = [
+  {id:'GLAD', label:'الجلاديتور', cost:150, desc:'+25% ضرر المشاة'},
+  {id:'ARCA', label:'الأركاني',   cost:150, desc:'+30% إنتاج الطعام'},
+  {id:'BARB', label:'البربري',    cost:200, desc:'+30% ضرر الفرسان'}
+];
+
+var res = {WOOD:200, STONE:120, FOOD:150, GOLD:60};
+var acc = {WOOD:0, STONE:0, FOOD:0, GOLD:0};
+var lvl = {FARM:1, LUMBER:1, QUARRY:1, MINE:1, BARRACKS:1};
+var army = {INF:3, ARC:0, CAV:0};
+var owned = {}, hero = null, wave = 1;
+var screenName = 'VILLAGE';
+var fighters = [], battleOver = false, playerWon = false, rewardText = '';
+var btns = [], rowY = 0, lastT = 0, ready = false;
+
+function foodMult(){ return hero==='ARCA' ? 1.3 : 1; }
+function heroDmg(u){
+  if (hero==='GLAD' && u==='INF') return 1.25;
+  if (hero==='BARB' && u==='CAV') return 1.3;
+  return 1;
+}
+function canAfford(cost){ for (var k in cost) if ((res[k]||0) < cost[k]) return false; return true; }
+function pay(cost){ for (var k in cost) res[k] = (res[k]||0) - cost[k]; }
+function upgradeCost(b){ var l = lvl[b]||1; return {WOOD:60*l, STONE:40*l}; }
+function upgrade(b){
+  var l = lvl[b]||1;
+  if (l >= 5) return;
+  var c = upgradeCost(b);
+  if (canAfford(c)){ pay(c); lvl[b] = l+1; }
+}
+function unitById(id){ for (var i=0;i<UNITS.length;i++) if (UNITS[i].id===id) return UNITS[i]; return null; }
+function recruit(u){
+  if ((lvl.BARRACKS||1) < u.need) return;
+  if (!canAfford(u.cost)) return;
+  pay(u.cost); army[u.id] = (army[u.id]||0) + 1;
+}
+function buyHero(h){
+  if ((res.GOLD||0) >= h.cost){ res.GOLD -= h.cost; owned[h.id] = true; }
+}
+function produce(dt){
+  for (var i=0;i<BLD.length;i++){
+    var b = BLD[i]; if (!b.res) continue;
+    var rate = 2 * (lvl[b.id]||1);
+    if (b.res === 'FOOD') rate *= foodMult();
+    acc[b.res] += rate * dt;
+    var whole = Math.floor(acc[b.res]);
+    if (whole > 0){ res[b.res] += whole; acc[b.res] -= whole; }
+  }
+}
+
+// ---------- battle ----------
+function startBattle(){
+  var total = army.INF + army.ARC + army.CAV;
+  if (total === 0) return;
+  fighters = [];
+  for (var i=0;i<UNITS.length;i++){
+    var u = UNITS[i], n = army[u.id]||0;
+    for (var k=0;k<n;k++){
+      fighters.push({u:u.id, side:0, x:60*S + Math.random()*40*S, hp:u.hp, maxHp:u.hp, dmg:u.dmg*heroDmg(u.id), cd:0});
+    }
+  }
+  var count = 3 + wave*2;
+  for (var j=0;j<count;j++){
+    var e = UNITS[Math.floor(Math.random()*UNITS.length)];
+    var ehp = e.hp * (1 + wave*0.1);
+    fighters.push({u:e.id, side:1, x:W - 60*S - Math.random()*40*S, hp:ehp, maxHp:ehp, dmg:e.dmg*(1+wave*0.05), cd:0});
+  }
+  battleOver = false; screenName = 'BATTLE';
+}
+function advantage(a,d){
+  if ((a==='INF'&&d==='CAV')||(a==='CAV'&&d==='ARC')||(a==='ARC'&&d==='INF')) return 2;
+  return 1;
+}
+function tickBattle(dt){
+  var i, f;
+  for (i=0;i<fighters.length;i++) fighters[i].cd = Math.max(0, fighters[i].cd - dt);
+  for (i=0;i<fighters.length;i++){
+    f = fighters[i];
+    if (f.hp <= 0) continue;
+    var foe = null, best = 1e9;
+    for (var k=0;k<fighters.length;k++){
+      var o = fighters[k];
+      if (o.side === f.side || o.hp <= 0) continue;
+      var d = Math.abs(o.x - f.x);
+      if (d < best){ best = d; foe = o; }
+    }
+    if (!foe) continue;
+    var u = unitById(f.u);
+    if (best <= u.range*S){
+      if (f.cd <= 0){ foe.hp -= f.dmg * advantage(f.u, foe.u); f.cd = 1; }
+    } else {
+      f.x += (foe.x > f.x ? 1 : -1) * u.speed * S * dt;
+    }
+  }
+  fighters = fighters.filter(function(x){ return x.hp > 0; });
+  var playerLeft = false, enemyLeft = false;
+  for (var m=0;m<fighters.length;m++){
+    if (fighters[m].side===0) playerLeft = true; else enemyLeft = true;
+  }
+  if (!playerLeft || !enemyLeft) finishBattle(playerLeft);
+}
+function finishBattle(won){
+  battleOver = true; playerWon = won;
+  for (var i=0;i<UNITS.length;i++){
+    var id = UNITS[i].id, c = 0;
+    for (var k=0;k<fighters.length;k++) if (fighters[k].side===0 && fighters[k].u===id) c++;
+    army[id] = c;
+  }
+  if (won){
+    var g = 20 + wave*10;
+    res.GOLD += g; res.WOOD += 30; res.STONE += 20; res.FOOD += 30;
+    rewardText = '+'+g+' ذهب، +30 خشب، +20 حجر، +30 طعام';
+    wave++;
+  } else {
+    rewardText = 'خسرت المعركة وفقدت جيشك، ابنِ جيشاً جديداً';
+  }
+}
+
+// ---------- drawing helpers ----------
+function text(s, x, y, size, color, align){
+  ctx.fillStyle = color;
+  ctx.textAlign = align || 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '600 ' + Math.round(size) + 'px "Noto Kufi Arabic", "Segoe UI", system-ui, Tahoma, sans-serif';
+  ctx.fillText(s, x, y);
+}
+function roundRect(x1,y1,x2,y2,r,fill){
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  if (ctx.roundRect){ ctx.roundRect(x1,y1,x2-x1,y2-y1,r); ctx.fill(); return; }
+  ctx.rect(x1,y1,x2-x1,y2-y1); ctx.fill();
+}
+
+function drawTopBar(){
+  ctx.fillStyle = '#4E3018';
+  ctx.fillRect(0,0,W,64*S);
+  var parts = [];
+  for (var i=0;i<RES.length;i++) parts.push(RES_LABEL[RES[i]] + ' ' + Math.floor(res[RES[i]]||0));
+  text(parts.join('     '), W/2, 40*S, 22*S, '#FFF0D2', 'center');
+}
+
+function row(title, info, btnLabel, enabled, action){
+  var top = rowY;
+  roundRect(20*S, top, W-20*S, top+80*S, 12*S, 'rgba(255,244,220,0.82)');
+  text(title, W-36*S, top+34*S, 26*S, '#4E3018', 'right');
+  text(info, W-36*S, top+62*S, 18*S, '#785A3C', 'right');
+
+  var br = {x1:36*S, y1:top+14*S, x2:240*S, y2:top+66*S};
+  roundRect(br.x1, br.y1, br.x2, br.y2, 12*S, enabled ? '#8C3C1E' : '#A09687');
+  text(btnLabel, (br.x1+br.x2)/2, (br.y1+br.y2)/2 + 8*S, 22*S, '#FFF0D2', 'center');
+  btns.push({x1:br.x1, y1:br.y1, x2:br.x2, y2:br.y2, enabled:enabled, action:action});
+  rowY += 88*S;
+}
+
+function drawVillage(){
+  rowY = 76*S;
+  for (var i=0;i<BLD.length;i++){
+    var b = BLD[i], l = lvl[b.id]||1;
+    var base = b.res ? ('المستوى ' + l + '، إنتاج ' + (2*l) + ' في الثانية')
+                     : ('المستوى ' + l + '، يفتح تجنيد الرماة عند 2 والفرسان عند 3');
+    if (l >= 5){
+      row(b.label, base, 'أقصى مستوى', false, null);
+    } else {
+      var c = upgradeCost(b.id);
+      row(b.label, base + '، ترقية: خشب ' + c.WOOD + ' حجر ' + c.STONE, 'ترقية', canAfford(c),
+        (function(id){ return function(){ upgrade(id); }; })(b.id));
+    }
+  }
+}
+
+function drawArmy(){
+  rowY = 76*S;
+  for (var i=0;i<UNITS.length;i++){
+    var u = UNITS[i];
+    var locked = (lvl.BARRACKS||1) < u.need;
+    var costTxt = [];
+    for (var k in u.cost) costTxt.push(RES_LABEL[k] + ' ' + u.cost[k]);
+    var info = locked ? ('يحتاج ثكنة مستوى ' + u.need)
+                      : ('عندك ' + (army[u.id]||0) + '، التكلفة: ' + costTxt.join('، '));
+    row(u.label, info, 'تجنيد', !locked && canAfford(u.cost),
+      (function(unit){ return function(){ recruit(unit); }; })(u));
+  }
+}
+
+function drawHeroes(){
+  rowY = 76*S;
+  for (var i=0;i<HEROES.length;i++){
+    var h = HEROES[i];
+    var isOwned = !!owned[h.id];
+    var info = isOwned ? h.desc : (h.desc + '، السعر ' + h.cost + ' ذهب');
+    if (!isOwned){
+      row(h.label, info, 'شراء', (res.GOLD||0) >= h.cost, (function(hh){ return function(){ buyHero(hh); }; })(h));
+    } else if (hero === h.id){
+      row(h.label, info, 'مختار', false, null);
+    } else {
+      row(h.label, info, 'اختيار', true, (function(hh){ return function(){ hero = hh.id; }; })(h));
+    }
+  }
+}
+
+function drawFighter(f){
+  if (f.hp <= 0) return;
+  var gy = H - 130*S, k = S*1.2, dir = f.side===0 ? 1 : -1;
+  var body = f.side===0 ? '#AA2A24' : '#3C281E';
+  var armor = f.side===0 ? '#C4CAD2' : '#5A5A62';
+  ctx.save();
+  ctx.translate(f.x, gy);
+  ctx.scale(dir*k, k);
+  if (f.u === 'INF'){
+    ctx.fillStyle = body; ctx.fillRect(-8,-40,16,28);
+    ctx.fillStyle = armor; ctx.beginPath(); ctx.arc(0,-50,9,0,6.284); ctx.fill();
+    ctx.fillRect(8,-46,3,36);
+  } else if (f.u === 'ARC'){
+    ctx.fillStyle = body; ctx.fillRect(-7,-36,14,26);
+    ctx.fillStyle = armor; ctx.beginPath(); ctx.arc(0,-46,8,0,6.284); ctx.fill();
+    ctx.strokeStyle = '#5A3719'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(12,-41,12,-Math.PI/2,Math.PI/2); ctx.stroke();
+  } else {
+    ctx.fillStyle = '#6E4628';
+    ctx.beginPath(); ctx.ellipse(-2,-22,24,10,0,0,6.284); ctx.fill();
+    ctx.fillRect(14,-48,8,18);
+    ctx.beginPath(); ctx.arc(20,-50,8,0,6.284); ctx.fill();
+    ctx.fillStyle = body; ctx.fillRect(-10,-54,16,22);
+    ctx.fillStyle = armor; ctx.beginPath(); ctx.arc(-2,-60,7,0,6.284); ctx.fill();
+  }
+  ctx.restore();
+
+  var pct = Math.max(0, Math.min(1, f.hp / f.maxHp));
+  ctx.fillStyle = '#3C1E14';
+  ctx.fillRect(f.x-14*S, gy-72*S, 28*S, 5*S);
+  ctx.fillStyle = '#78B446';
+  ctx.fillRect(f.x-14*S, gy-72*S, 28*S*pct, 5*S);
+}
+
+function drawBattle(){
+  text('الموجة ' + wave, W/2, 100*S, 24*S, '#4E3018', 'center');
+  for (var i=0;i<fighters.length;i++) drawFighter(fighters[i]);
+  if (battleOver){
+    ctx.fillStyle = 'rgba(30,18,8,0.67)';
+    ctx.fillRect(0,0,W,H);
+    text(playerWon ? 'انتصار!' : 'هزيمة', W/2, H/2 - 20*S, 60*S, '#FFF0D2', 'center');
+    text(rewardText, W/2, H/2 + 30*S, 26*S, '#FFF0D2', 'center');
+  }
+}
+
+function navBtn(i, n, label, active, action){
+  var gap = 12*S;
+  var bw = (W - 40*S - gap*(n-1)) / n;
+  var left = 20*S + i*(bw+gap);
+  var r = {x1:left, y1:H-80*S, x2:left+bw, y2:H-16*S};
+  roundRect(r.x1, r.y1, r.x2, r.y2, 12*S, active ? '#8C3C1E' : 'rgba(90,60,35,0.78)');
+  text(label, (r.x1+r.x2)/2, (r.y1+r.y2)/2 + 8*S, 22*S, '#FFF0D2', 'center');
+  btns.push({x1:r.x1, y1:r.y1, x2:r.x2, y2:r.y2, enabled:true, action:action});
+}
+
+function drawBottomNav(){
+  if (screenName === 'BATTLE'){
+    if (battleOver) navBtn(0,1,'متابعة',false,function(){ screenName='VILLAGE'; });
+    return;
+  }
+  navBtn(0,4,'القرية', screenName==='VILLAGE', function(){ screenName='VILLAGE'; });
+  navBtn(1,4,'الجيش',  screenName==='ARMY',    function(){ screenName='ARMY'; });
+  navBtn(2,4,'الأبطال',screenName==='HEROES',  function(){ screenName='HEROES'; });
+  navBtn(3,4,'هجوم',   false,                  function(){ startBattle(); });
+}
+
+function draw(){
+  ctx.fillStyle = '#ECC88C';
+  ctx.fillRect(0,0,W,H);
+  ctx.fillStyle = '#966C40';
+  ctx.fillRect(0, H-130*S, W, 130*S);
+
+  drawTopBar();
+  btns = [];
+  if (screenName === 'VILLAGE') drawVillage();
+  else if (screenName === 'ARMY') drawArmy();
+  else if (screenName === 'HEROES') drawHeroes();
+  else drawBattle();
+  drawBottomNav();
+}
+
+// ---------- loop ----------
+function frame(ts){
+  if (!lastT) lastT = ts;
+  var dt = (ts - lastT)/1000; lastT = ts;
+  if (dt > 0.05) dt = 0.05;
+  if (!ready){ ready = true; }
+  if (screenName === 'BATTLE'){ if (!battleOver) tickBattle(dt); }
+  else produce(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+// ---------- input ----------
+function onDown(x, y){
+  for (var i=0;i<btns.length;i++){
+    var b = btns[i];
+    if (b.enabled && x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2){
+      if (b.action) b.action();
+      return;
+    }
+  }
+}
+cv.addEventListener('pointerdown', function(e){
+  e.preventDefault();
+  onDown(e.clientX, e.clientY);
+}, {passive:false});
+document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+document.addEventListener('dblclick', function(e){ e.preventDefault(); });
+
+window.addEventListener('resize', function(){ resize(); syncRot(); });
+window.addEventListener('orientationchange', function(){ setTimeout(resize, 120); });
+
+function syncRot(){
+  var el = document.getElementById('rot');
+  if (el) el.style.display = (window.innerWidth > window.innerHeight) ? 'none' : 'block';
+}
+resize();
+syncRot();
+requestAnimationFrame(frame);
+
+// test hook
+window.__game = function(){
+  return { screen:screenName, wave:wave, res:{WOOD:Math.floor(res.WOOD),STONE:Math.floor(res.STONE),FOOD:Math.floor(res.FOOD),GOLD:Math.floor(res.GOLD)},
+    lvl:JSON.parse(JSON.stringify(lvl)), army:JSON.parse(JSON.stringify(army)), hero:hero,
+    fighters:fighters.length, battleOver:battleOver, playerWon:playerWon, reward:rewardText, btns:btns.length,
+    s:S, w:W, h:H };
+};
+window.__tap = function(x,y){ onDown(x,y); };
+window.__btn = function(label){
+  for (var i=0;i<btns.length;i++){
+    var b = btns[i];
+    if (b.enabled && b.text === label) { b.action(); return true; }
+  }
+  return false;
+};
+})();
+</script>
+</body>
+</html>

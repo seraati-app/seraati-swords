@@ -575,12 +575,17 @@ function drawWorld(c) {
       c.stroke();
 
       var pv = hash2(Math.floor(gx / 3) + 91, Math.floor(gy / 3) + 17);
-      if (pv > 0.74) {
-        p.fillStyle = 'rgba(150,110,68,0.15)';
-        c.beginPath(); c.ellipse(pt.x, pt.y + TILE_H / 2, TILE_W * 0.44, TILE_H * 0.5, 0, 0, Math.PI * 2); c.fill();
-      } else if (pv < 0.09) {
-        p.fillStyle = 'rgba(232,204,152,0.30)';
-        c.beginPath(); c.ellipse(pt.x, pt.y + TILE_H / 2, TILE_W * 0.3, TILE_H * 0.36, 0, 0, Math.PI * 2); c.fill();
+      if (pv > 0.60) {
+        p.fillStyle = 'rgba(150,108,66,0.22)';
+        c.beginPath(); c.ellipse(pt.x, pt.y + TILE_H / 2, TILE_W * 0.46, TILE_H * 0.52, 0, 0, Math.PI * 2); c.fill();
+      } else if (pv < 0.12) {
+        p.fillStyle = 'rgba(236,210,158,0.34)';
+        c.beginPath(); c.ellipse(pt.x, pt.y + TILE_H / 2, TILE_W * 0.32, TILE_H * 0.38, 0, 0, Math.PI * 2); c.fill();
+      }
+      var qv = hash2(Math.floor(gx / 7) + 401, Math.floor(gy / 7) + 307);
+      if (qv > 0.55) {
+        p.fillStyle = 'rgba(136,100,62,0.10)';
+        c.beginPath(); c.ellipse(pt.x, pt.y + TILE_H / 2, TILE_W * 0.9, TILE_H * 1.1, 0, 0, Math.PI * 2); c.fill();
       }
 
       if (v > 0.9) {
@@ -805,7 +810,7 @@ function drawGroundDetail(c) {
     c.beginPath(); c.ellipse(p3.x, p3.y, 15 + a3 * 12, 8 + b3 * 6, 0, 0, Math.PI * 2); c.fill();
   }
 
-  for (var i = 0; i < 110; i++) {
+  for (var i = 0; i < 170; i++) {
     var a = hash2(i + 3, 11), b = hash2(7, i + 29);
     var pt = isoPt(-6 + a * 46, -10 + b * 26);
     p.fillStyle = 'rgba(158,124,82,0.30)';
@@ -825,12 +830,12 @@ function drawGroundDetail(c) {
     c.stroke();
   }
 
-  for (var j = 0; j < 60; j++) {
+  for (var j = 0; j < 120; j++) {
     var a2 = hash2(j + 55, 3), b2 = hash2(21, j + 71);
     var p2 = isoPt(-4 + a2 * 42, -8 + b2 * 24);
     var h = 4 + a2 * 7;
-    p.strokeStyle = 'rgba(116,138,66,0.5)';
-    p.lineWidth = 1.2;
+    p.strokeStyle = 'rgba(104,128,58,0.62)';
+    p.lineWidth = 1.4;
     c.beginPath(); c.moveTo(p2.x, p2.y); c.lineTo(p2.x - 2.5, p2.y - h); c.stroke();
     c.beginPath(); c.moveTo(p2.x, p2.y); c.lineTo(p2.x + 2, p2.y - h * 0.8); c.stroke();
     c.beginPath(); c.moveTo(p2.x, p2.y); c.lineTo(p2.x + 0.6, p2.y - h * 1.15); c.stroke();
@@ -838,7 +843,7 @@ function drawGroundDetail(c) {
 }
 
 function drawScatter(c) {
-  for (var i = 0; i < 22; i++) {
+  for (var i = 0; i < 34; i++) {
     var a = hash2(i + 201, 5), b = hash2(13, i + 211);
     var pt = isoPt(8 + a * 26, -6 + b * 18);
     var r = 4 + a * 6;
@@ -849,7 +854,7 @@ function drawScatter(c) {
     p.fillStyle = '#dcc8a6';
     c.beginPath(); c.ellipse(pt.x - r * 0.25, pt.y - r * 0.2, r * 0.6, r * 0.38, 0, 0, Math.PI * 2); c.fill();
   }
-  for (var j = 0; j < 14; j++) {
+  for (var j = 0; j < 22; j++) {
     var a2 = hash2(j + 301, 7), b2 = hash2(19, j + 311);
     var p2 = isoPt(9 + a2 * 24, -5 + b2 * 16);
     p.fillStyle = 'rgba(96,120,58,0.55)';

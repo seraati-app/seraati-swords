@@ -1843,11 +1843,11 @@ function update(dt) {
   });
 
   const fighting = !!(st && st.inBattle && !st.battleOver);
-  const targetPos = fighting ? tmpV.set(0, 3.4, -13) : tmpV.set(0, 7.2, -40);
+  const targetPos = fighting ? tmpV.set(0, 3.6, -14) : tmpV.set(0, 13, -56);
   camBase.lerp(targetPos, Math.min(1, dt * 3));
   camera.position.copy(camBase);
   camera.position.x += Math.sin(t * 0.35) * 0.28;
-  const lookTarget = fighting ? new THREE.Vector3(0, 2.2, 14) : new THREE.Vector3(0, 2.6, -22);
+  const lookTarget = fighting ? new THREE.Vector3(0, 2.4, 16) : new THREE.Vector3(0, 3.0, -24);
   lookAt.lerp(lookTarget, Math.min(1, dt * 3));
   camera.lookAt(lookAt);
 }

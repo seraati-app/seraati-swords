@@ -567,10 +567,10 @@ function drawBattle(){
 
   // distant fortress on the horizon (fills the sky, sets the theme)
   ctx.save();
-  ctx.globalAlpha=0.28;
-  var fx=LW*0.66, fw=LW*0.30, fh=96;
+  ctx.globalAlpha=0.30;
+  var fx=LW*0.60, fw=LW*0.34, fh=150;
   ctx.fillStyle='#6B4A2C';
-  ctx.fillRect(fx,gy-fh+30,fw,fh-30);
+  ctx.fillRect(fx,gy-fh+40,fw,fh-40);
   ctx.fillRect(fx+6,gy-fh,fw*0.22,fh);
   ctx.fillRect(fx+fw-fw*0.22-6,gy-fh,fw*0.22,fh);
   for(var m=0;m<5;m++){ctx.fillRect(fx+fw*0.30+m*(fw*0.09),gy-fh-10,fw*0.055,12);}

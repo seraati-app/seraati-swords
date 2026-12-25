@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#4e3018">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%231a1108'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle'%3E%E2%9A%94%EF%B8%8F%3C/text%3E%3C/svg%3E">
 <title>حرب الحصن</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -22,27 +21,18 @@
 var cv = document.getElementById('c');
 var p  = cv.getContext('2d');
 
-// ---------- الإحداثيات منطقية: عرض 400 ثابت، والارتفاع يتكيف مع الشاشة ----------
-var s = 1, lw = 400, lh = 800, ready = false, lastT = 0, rowY = 0, clock = 0;
+// عالم واسع تتحرك فيه الكاميرا يمين وشمال
+var worldW = 1800, castleX = 80, wallX = 260, enemySpawnX = worldW - 60;
 
-var Screen = { VILLAGE:'VILLAGE', ARMY:'ARMY', HEROES:'HEROES', BATTLE:'BATTLE' };
+var s = 1, vw = 800, vh = 400, camX = 0, ready = false, lastT = 0, clock = 0;
 
-var Res = { WOOD:'WOOD', STONE:'STONE', FOOD:'FOOD', GOLD:'GOLD' };
-var RES_ORDER = ['WOOD','STONE','FOOD','GOLD'];
+var Res = ['WOOD','STONE','FOOD','GOLD'];
 var RES_LABEL = { WOOD:'خشب', STONE:'حجر', FOOD:'طعام', GOLD:'ذهب' };
 
-var BLD = [
-  { id:'FARM',     label:'مزرعة', res:'FOOD'  },
-  { id:'LUMBER',   label:'حطابة', res:'WOOD'  },
-  { id:'QUARRY',   label:'محجر',  res:'STONE' },
-  { id:'MINE',     label:'منجم',  res:'GOLD'  },
-  { id:'BARRACKS', label:'ثكنة',  res:null    }
-];
-
 var U = {
-  INF: { id:'INF', label:'مشاة',  hp:60, dmg:8,  range:28,  speed:40, cost:{FOOD:20, WOOD:10}, needBarracks:1 },
-  ARC: { id:'ARC', label:'رماة',  hp:35, dmg:7,  range:150, speed:45, cost:{FOOD:15, WOOD:20}, needBarracks:2 },
-  CAV: { id:'CAV', label:'فرسان', hp:80, dmg:12, range:30,  speed:95, cost:{FOOD:30, GOLD:15}, needBarracks:3 }
+  INF: { id:'INF', label:'مشاة',  hp:60, dmg:8,  range:40,  speed:90,  cost:{FOOD:20, WOOD:10}, needBarracks:1 },
+  ARC: { id:'ARC', label:'رماة',  hp:35, dmg:7,  range:220, speed:100, cost:{FOOD:15, WOOD:20}, needBarracks:2 },
+  CAV: { id:'CAV', label:'فرسان', hp:80, dmg:12, range:40,  speed:170, cost:{FOOD:30, GOLD:15}, needBarracks:3 }
 };
 var U_ORDER = ['INF','ARC','CAV'];
 
@@ -60,40 +50,41 @@ function advantage(a, d) {
 
 var rnd = Math.random;
 
-function Fighter(u, side, x, hp, dmg) {
+function Unit(u, side, x, hp, dmg) {
   this.u = u; this.side = side; this.x = x;
   this.hp = hp; this.maxHp = hp; this.dmg = dmg;
-  this.cd = 0; this.dy = 0; this.phase = 0; this.attacking = false; this.flash = 0;
+  this.cd = 0; this.phase = 0; this.attacking = false; this.flash = 0;
 }
-function Shot(fromX, toX, dy, life) {
-  this.fromX = fromX; this.toX = toX; this.dy = dy; this.life = life;
-}
-function UiBtn(rect, text, enabled, action) {
-  this.rect = rect; this.text = text; this.enabled = enabled; this.action = action;
-}
+function Shot(fromX, toX, y, life) { this.fromX = fromX; this.toX = toX; this.y = y; this.life = life; }
+function Tower(x) { this.x = x; this.cd = 0; }
+function UiBtn(rect, enabled, action) { this.rect = rect; this.enabled = enabled; this.action = action; }
 
 var btns = [];
-var marks = [];
 
-var screen = Screen.VILLAGE;
 var res = { WOOD:200, STONE:120, FOOD:150, GOLD:60 };
 var acc = { WOOD:0, STONE:0, FOOD:0, GOLD:0 };
-var lvl = { FARM:1, LUMBER:1, QUARRY:1, MINE:1, BARRACKS:1 };
 var army = { INF:3, ARC:0, CAV:0 };
+var barracksLvl = 1;
+var farmLvl = 1, lumberLvl = 1, quarryLvl = 1, mineLvl = 1;
+var wallLvl = 1, wallHp = 120;
+var towers = [];
 var owned = {};
 var hero = null;
 var wave = 1;
 
-var fighters = [];
+var units = [];
 var shots = [];
-var battleOver = false;
-var playerWon = false;
-var retreated = false;
+var inBattle = false, battleOver = false, playerWon = false;
 var rewardText = '';
+var spawnLeft = 0, spawnTimer = 0, menu = 0;
 
-function groundY() { return lh * 0.66; }
+var dragging = false, lastTouchX = 0, moveDir = 0;
 
-// ---------- حجم الشاشة ----------
+function groundY() { return vh * 0.72; }
+function wallHeight() { return 70 + 14 * wallLvl; }
+function maxWall() { return 120 + 80 * (wallLvl - 1); }
+function wallTopY() { return groundY() - wallHeight(); }
+
 function onSizeChanged() {
   var dpr = Math.min(window.devicePixelRatio || 1, 2);
   var W = window.innerWidth, H = window.innerHeight;
@@ -101,52 +92,36 @@ function onSizeChanged() {
   cv.height = Math.round(H * dpr);
   cv.style.width = W + 'px';
   cv.style.height = H + 'px';
-  s = cv.width / 400;
-  lw = 400;
-  lh = cv.height / s;
-  if (!ready) {
-    ready = true;
-    for (var i = 0; i < 40; i++) {
-      marks.push({ x: rnd() * lw, y: groundY() + 14 + rnd() * (lh - groundY() - 24) });
-    }
-  }
+  vw = cv.width; vh = cv.height; s = 1;
+  if (!ready) { ready = true; startBattleIdle(); }
 }
 window.addEventListener('resize', onSizeChanged);
 window.addEventListener('orientationchange', function(){ setTimeout(onSizeChanged, 120); });
 
+function startBattleIdle() { spawnLeft = 0; }
+
 // ---------- الاقتصاد ----------
 function foodMult() { return hero === 'ARCA' ? 1.3 : 1; }
-
 function heroDmg(u) {
   if (hero === 'GLAD' && u === 'INF') return 1.25;
   if (hero === 'BARB' && u === 'CAV') return 1.3;
   return 1;
 }
-
-function canAfford(cost) {
-  for (var k in cost) { if ((res[k] || 0) < cost[k]) return false; }
-  return true;
-}
+function canAfford(cost) { for (var k in cost) { if ((res[k] || 0) < cost[k]) return false; } return true; }
 function pay(cost) { for (var k in cost) { res[k] = (res[k] || 0) - cost[k]; } }
 function add(r, n) { res[r] = (res[r] || 0) + n; }
 
-function upgradeCost(b) {
-  var l = lvl[b] || 1;
-  var c = {};
-  c.WOOD = 60 * l;
-  c.STONE = 40 * l;
-  return c;
-}
-
-function upgrade(b) {
-  var l = lvl[b] || 1;
-  if (l >= 5) return;
-  var c = upgradeCost(b);
-  if (canAfford(c)) { pay(c); lvl[b] = l + 1; }
+function produce(dt) {
+  var rates = { FOOD: 2 * farmLvl * foodMult(), WOOD: 2 * lumberLvl, STONE: 2 * quarryLvl, GOLD: 2 * mineLvl };
+  for (var r in rates) {
+    acc[r] = (acc[r] || 0) + rates[r] * dt;
+    var whole = Math.floor(acc[r] || 0);
+    if (whole > 0) { add(r, whole); acc[r] = (acc[r] || 0) - whole; }
+  }
 }
 
 function recruit(u) {
-  if ((lvl.BARRACKS || 1) < U[u].needBarracks) return;
+  if (barracksLvl < U[u].needBarracks) return;
   if (!canAfford(U[u].cost)) return;
   pay(U[u].cost);
   army[u] = (army[u] || 0) + 1;
@@ -158,104 +133,167 @@ function buyHero(id) {
   if ((res.GOLD || 0) >= h.cost) { add('GOLD', -h.cost); owned[id] = true; }
 }
 
-function produce(dt) {
-  for (var i = 0; i < BLD.length; i++) {
-    var b = BLD[i];
-    var r = b.res;
-    if (!r) continue;
-    var rate = 2 * (lvl[b.id] || 1);
-    if (r === 'FOOD') rate *= foodMult();
-    acc[r] = (acc[r] || 0) + rate * dt;
-    var whole = Math.floor(acc[r] || 0);
-    if (whole > 0) { add(r, whole); acc[r] = (acc[r] || 0) - whole; }
-  }
+// ---------- القلعة والأبراج ----------
+function upgradeWall() {
+  if (wallLvl >= 5) return;
+  var cost = { WOOD: 80 * wallLvl, STONE: 60 * wallLvl };
+  if (!canAfford(cost)) return;
+  pay(cost);
+  var oldMax = maxWall();
+  wallLvl++;
+  wallHp += maxWall() - oldMax;
+}
+
+function buildTower() {
+  var cap = Math.min(wallLvl, 4);
+  if (towers.length >= cap) return;
+  var cost = { WOOD: 60, STONE: 90 + 40 * towers.length };
+  if (!canAfford(cost)) return;
+  pay(cost);
+  towers.push(new Tower(wallX + 14 + towers.length * 36));
+}
+
+function repairWall() {
+  if (wallHp >= maxWall() || (res.GOLD || 0) < 30) return;
+  add('GOLD', -30);
+  wallHp = Math.min(maxWall(), wallHp + 50);
 }
 
 // ---------- المعركة ----------
-function makeFighter(u, side, x, hp, dmg) {
-  var f = new Fighter(u, side, x, hp, dmg);
-  f.dy = (rnd() - 0.5) * 36;
+function makeUnit(u, side, x, hp, dmg) {
+  var f = new Unit(u, side, x, hp, dmg);
   f.phase = rnd() * 6;
   return f;
 }
 
 function startBattle() {
-  var total = 0;
-  for (var k in army) total += army[k];
-  if (total === 0) return;
-  fighters = [];
+  units = [];
   shots = [];
   for (var i = 0; i < U_ORDER.length; i++) {
-    var u = U_ORDER[i];
-    var n = army[u] || 0;
+    var u = U_ORDER[i], n = army[u] || 0;
     for (var j = 0; j < n; j++) {
-      fighters.push(makeFighter(u, 0, 30 + rnd() * 50, U[u].hp, U[u].dmg * heroDmg(u)));
+      units.push(makeUnit(u, 0, castleX + 40 + rnd() * 60, U[u].hp, U[u].dmg * heroDmg(u)));
     }
   }
-  var enemyCount = 3 + wave * 2;
-  for (var q = 0; q < enemyCount; q++) {
-    var eu = U_ORDER[Math.floor(rnd() * U_ORDER.length)];
-    fighters.push(makeFighter(eu, 1, lw - 30 - rnd() * 50,
-      U[eu].hp * (1 + wave * 0.1), U[eu].dmg * (1 + wave * 0.05)));
-  }
+  spawnLeft = 3 + wave * 2;
+  spawnTimer = 0;
+  for (var t = 0; t < towers.length; t++) towers[t].cd = 0;
   battleOver = false;
-  retreated = false;
-  screen = Screen.BATTLE;
+  inBattle = true;
+  menu = 0;
+}
+
+function attackWith(f, foe) {
+  if (f.cd > 0) return;
+  foe.hp -= f.dmg * advantage(f.u, foe.u);
+  foe.flash = 0.12;
+  f.cd = 1;
+  if (f.u === 'ARC') shots.push(new Shot(f.x, foe.x, groundY() - 50, 0.25));
+}
+
+function nearestFoe(f) {
+  var best = null, bd = 1e9;
+  for (var i = 0; i < units.length; i++) {
+    var o = units[i];
+    if (o.side === f.side || o.hp <= 0) continue;
+    var d = Math.abs(o.x - f.x);
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
 }
 
 function tickBattle(dt) {
-  for (var i = 0; i < fighters.length; i++) {
-    var f = fighters[i];
-    f.cd = Math.max(0, f.cd - dt);
-    f.flash = Math.max(0, f.flash - dt);
+  for (var i = 0; i < units.length; i++) {
+    units[i].cd = Math.max(0, units[i].cd - dt);
+    units[i].flash = Math.max(0, units[i].flash - dt);
   }
   for (var j = 0; j < shots.length; j++) shots[j].life -= dt;
   shots = shots.filter(function(sh){ return sh.life > 0; });
 
-  for (var a = 0; a < fighters.length; a++) {
-    var g = fighters[a];
-    if (g.hp <= 0) continue;
-    var foe = null, best = 1e9;
-    for (var b = 0; b < fighters.length; b++) {
-      var o = fighters[b];
-      if (o.side === g.side || o.hp <= 0) continue;
-      var d = Math.abs(o.x - g.x);
-      if (d < best) { best = d; foe = o; }
+  // الموجة تنزل تدريجياً من أقصى اليمين
+  if (spawnLeft > 0) {
+    spawnTimer += dt;
+    if (spawnTimer >= Math.max(0.8, 1.8 - wave * 0.08)) {
+      spawnTimer = 0;
+      spawnLeft--;
+      var su = U_ORDER[Math.floor(rnd() * U_ORDER.length)];
+      units.push(makeUnit(su, 1, enemySpawnX,
+        U[su].hp * (1 + wave * 0.1), U[su].dmg * (1 + wave * 0.05)));
     }
-    if (foe === null) { g.attacking = false; continue; }
-    var dist = Math.abs(foe.x - g.x);
-    if (dist <= U[g.u].range) {
-      g.attacking = true;
-      if (g.cd <= 0) {
-        foe.hp -= g.dmg * advantage(g.u, foe.u);
-        foe.flash = 0.12;
-        g.cd = 1;
-        if (g.u === 'ARC') shots.push(new Shot(g.x, foe.x, g.dy, 0.2));
+  }
+
+  // الأبراج ترمي على أقرب عدو في مداها
+  for (var k = 0; k < towers.length; k++) {
+    var tw = towers[k];
+    tw.cd = Math.max(0, tw.cd - dt);
+    if (tw.cd > 0) continue;
+    var target = null, td = 1e9;
+    for (var m = 0; m < units.length; m++) {
+      var e = units[m];
+      if (e.side !== 1 || e.hp <= 0) continue;
+      var dd = Math.abs(e.x - tw.x);
+      if (dd <= 300 && dd < td) { td = dd; target = e; }
+    }
+    if (!target) continue;
+    target.hp -= 4 + wallLvl * 1.5;
+    target.flash = 0.12;
+    tw.cd = 1.2;
+    shots.push(new Shot(tw.x, target.x, wallTopY() - 6, 0.25));
+  }
+
+  for (var a = 0; a < units.length; a++) {
+    var f = units[a];
+    if (f.hp <= 0) continue;
+    var foe = nearestFoe(f);
+    if (f.side === 0) {
+      if (foe !== null && Math.abs(foe.x - f.x) <= U[f.u].range) {
+        f.attacking = true;
+        attackWith(f, foe);
+      } else if (foe !== null) {
+        f.attacking = false;
+        f.x = Math.min(worldW - 20, f.x + U[f.u].speed * dt);
+        f.phase += dt * 10;
       }
     } else {
-      g.attacking = false;
-      var dir = foe.x > g.x ? 1 : -1;
-      g.x += dir * U[g.u].speed * dt;
-      g.phase += dt * 10;
+      var toWall = f.x - wallX;
+      if (foe !== null && Math.abs(foe.x - f.x) <= U[f.u].range) {
+        f.attacking = true;
+        attackWith(f, foe);
+      } else if (toWall <= U[f.u].range) {
+        f.attacking = true;
+        if (f.cd <= 0) { wallHp -= f.dmg; f.cd = 1; }
+      } else {
+        f.attacking = false;
+        f.x -= U[f.u].speed * dt;
+        f.phase += dt * 10;
+      }
     }
   }
 
-  fighters = fighters.filter(function(f){ return f.hp > 0; });
-  var playerLeft = false, enemyLeft = false;
-  for (var c = 0; c < fighters.length; c++) {
-    if (fighters[c].side === 0) playerLeft = true; else enemyLeft = true;
+  units = units.filter(function(f){ return f.hp > 0; });
+
+  // الكاميرا تتبع جيشك
+  var mine = null;
+  for (var n2 = 0; n2 < units.length; n2++) {
+    if (units[n2].side === 0 && (mine === null || units[n2].x > mine.x)) mine = units[n2];
   }
-  if (!playerLeft || !enemyLeft) finishBattle(playerLeft);
+  var focus = mine ? mine.x : castleX;
+  var tgt = Math.max(0, Math.min(worldW - vw, focus - vw * 0.35));
+  camX += (tgt - camX) * Math.min(1, dt * 4);
+
+  if (wallHp <= 0) { wallHp = 0; finishBattle(false); return; }
+  var enemiesLeft = false;
+  for (var q = 0; q < units.length; q++) if (units[q].side === 1) enemiesLeft = true;
+  if (spawnLeft === 0 && !enemiesLeft) finishBattle(true);
 }
 
-function finishBattle(won, byRetreat) {
+function finishBattle(won, retreat) {
   if (battleOver) return;
   battleOver = true;
   playerWon = won;
-  retreated = !!byRetreat;
   for (var i = 0; i < U_ORDER.length; i++) {
     var u = U_ORDER[i], n = 0;
-    for (var j = 0; j < fighters.length; j++) if (fighters[j].side === 0 && fighters[j].u === u) n++;
+    for (var j = 0; j < units.length; j++) if (units[j].side === 0 && units[j].u === u) n++;
     army[u] = n;
   }
   if (won) {
@@ -266,130 +304,54 @@ function finishBattle(won, byRetreat) {
     add('FOOD', 30);
     rewardText = '+' + gold + ' ذهب، +30 خشب، +20 حجر، +30 طعام';
     wave++;
+  } else if (retreat) {
+    rewardText = 'انسحبت من المعركة';
   } else {
-    rewardText = 'انسحبت أو خسرت المعركة، ابنِ جيشاً جديداً';
+    wallHp = maxWall() * 0.3;
+    rewardText = 'سقط السور، أصلحه من شاشة القلعة';
   }
 }
 
 // ---------- الإدخال ----------
 cv.addEventListener('pointerdown', function(e){
-  if (s <= 0) return;
   var r = cv.getBoundingClientRect();
-  var x = (e.clientX - r.left) * 400 / r.width;
-  var y = (e.clientY - r.top) * 400 / r.width;
+  var x = (e.clientX - r.left) * cv.width / r.width;
+  var y = (e.clientY - r.top) * cv.width / r.width;
+  lastTouchX = x;
+  dragging = false;
   for (var i = 0; i < btns.length; i++) {
     var b = btns[i];
     if (b.enabled && x >= b.rect.x && x <= b.rect.x + b.rect.w && y >= b.rect.y && y <= b.rect.y + b.rect.h) {
       b.action();
-      break;
+      e.preventDefault();
+      return;
     }
   }
+  dragging = true;
   e.preventDefault();
 }, { passive:false });
+
+cv.addEventListener('pointermove', function(e){
+  var r = cv.getBoundingClientRect();
+  var x = (e.clientX - r.left) * cv.width / r.width;
+  if (dragging && inBattle) {
+    var dx = x - lastTouchX;
+    camX = Math.max(0, Math.min(worldW - vw, camX - dx));
+    lastTouchX = x;
+  }
+}, { passive:false });
+
+cv.addEventListener('pointerup', function(){ dragging = false; });
+cv.addEventListener('pointercancel', function(){ dragging = false; });
 cv.addEventListener('touchstart', function(e){ e.preventDefault(); }, { passive:false });
 document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
 
-// ---------- الرسم الأساسي ----------
-var FLASH = 0; // شدة وميض الإصابة
+// ---------- الرسم ----------
+var FLASH = 0;
 
-function fc(col) {
-  p.fillStyle = FLASH > 0 ? 'rgba(255,250,240,' + FLASH + ')' : col;
-}
-function sc(col, w) {
-  p.strokeStyle = FLASH > 0 ? 'rgba(255,250,240,' + FLASH + ')' : col;
-  p.lineWidth = w;
-}
+function fc(col) { p.fillStyle = FLASH > 0 ? 'rgba(255,250,240,' + FLASH + ')' : col; }
+function sc(col, w) { p.strokeStyle = FLASH > 0 ? 'rgba(255,250,240,' + FLASH + ')' : col; p.lineWidth = w; }
 function fs(size) { p.font = size + 'px "Tahoma","Segoe UI",system-ui,-apple-system,sans-serif'; }
-
-function drawFrame() {
-  if (!ready) { requestAnimationFrame(drawFrame); return; }
-  var now = performance.now();
-  var dt = lastT === 0 ? 0 : Math.min((now - lastT) / 1000, 0.05);
-  lastT = now;
-  clock += dt;
-
-  if (screen === Screen.BATTLE) {
-    if (!battleOver) tickBattle(dt);
-  } else {
-    produce(dt);
-  }
-
-  btns = [];
-  p.save();
-  p.scale(s, s);
-  p.textBaseline = 'alphabetic';
-  drawBackground(p);
-  drawTopBar(p);
-  if (screen === Screen.VILLAGE) drawVillage(p);
-  else if (screen === Screen.ARMY) drawArmy(p);
-  else if (screen === Screen.HEROES) drawHeroes(p);
-  else drawBattle(p);
-  if (screen !== Screen.BATTLE) drawBottomNav(p);
-  p.restore();
-
-  requestAnimationFrame(drawFrame);
-}
-
-function drawBackground(c) {
-  fc('#f6d6a0');
-  c.fillRect(0, 0, lw, lh);
-
-  // الشمس
-  fc('rgba(255,240,200,0.275)');
-  c.beginPath(); c.arc(lw * 0.78, 150, 52, 0, Math.PI * 2); c.fill();
-  fc('#fdf0c8');
-  c.beginPath(); c.arc(lw * 0.78, 150, 26, 0, Math.PI * 2); c.fill();
-
-  // سحب تتحرك ببطء
-  fc('rgba(255,250,235,0.667)');
-  for (var i = 0; i < 3; i++) {
-    var cx = ((lw * 0.1 + clock * 12 + i * 170) % (lw + 160)) - 80;
-    var cy = 140 + i * 36;
-    c.beginPath(); c.ellipse(cx, cy, 46, 9, 0, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.ellipse(cx, cy - 7, 22, 11, 0, 0, Math.PI * 2); c.fill();
-  }
-
-  if (screen !== Screen.BATTLE) {
-    fc('#966c40');
-    c.fillRect(0, lh - 110, lw, 110);
-  }
-}
-
-function drawTopBar(c) {
-  fc('#4e3018');
-  c.fillRect(0, 0, lw, 64);
-  var slot = lw / 4;
-  for (var i = 0; i < RES_ORDER.length; i++) {
-    var r = RES_ORDER[i];
-    var cx = slot * i + slot / 2;
-    var iconX = cx - 36;
-    drawResIcon(c, r, iconX, 32);
-    fc('#fff0d2');
-    p.textAlign = 'left';
-    fs(18);
-    c.fillText(String(res[r] || 0), iconX + 16, 38);
-  }
-}
-
-function drawResIcon(c, r, x, y) {
-  if (r === 'GOLD') {
-    fc('#e6b428');
-    c.beginPath(); c.arc(x, y, 9, 0, Math.PI * 2); c.fill();
-    fc('#a06e14');
-    c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill();
-  } else if (r === 'WOOD') {
-    fc('#8c5a2d');
-    roundRect(c, x - 10, y - 6, 20, 12, 3); c.fill();
-  } else if (r === 'STONE') {
-    fc('#96969b');
-    roundRect(c, x - 10, y - 7, 20, 14, 4); c.fill();
-  } else {
-    fc('#78aa3c');
-    c.beginPath(); c.arc(x, y, 9, 0, Math.PI * 2); c.fill();
-    fc('#5a8228');
-    c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill();
-  }
-}
 
 function roundRect(c, x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
@@ -402,221 +364,185 @@ function roundRect(c, x, y, w, h, r) {
   c.closePath();
 }
 
-function roundBtn(c, cx, cy, r, label, action) {
-  fc('rgba(140,60,30,0.902)');
-  c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
-  sc('#e6aa6e', 3);
-  c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
-  fc('#fff0d2');
-  p.textAlign = 'center';
-  fs(15);
-  c.fillText(label, cx, cy + 5);
-  p.textAlign = 'left';
-  btns.push(new UiBtn({ x: cx - r, y: cy - r, w: r * 2, h: r * 2 }, label, true, action));
-}
-
-function navBtn(c, i, n, label, active, action) {
-  var gap = 10;
-  var bw = (lw - 40 - gap * (n - 1)) / n;
-  var left = 20 + i * (bw + gap);
-  var rect = { x: left, y: lh - 84, w: bw, h: 66 };
-  fc(active ? '#8c3c1e' : 'rgba(100,66,36,0.863)');
-  roundRect(c, rect.x, rect.y, rect.w, rect.h, 12); c.fill();
-  fc('#fff0d2');
-  p.textAlign = 'center';
-  fs(17);
-  c.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 6);
-  p.textAlign = 'left';
-  btns.push(new UiBtn(rect, label, true, action));
-}
-
-function drawBottomNav(c) {
-  navBtn(c, 0, 4, 'القرية', screen === Screen.VILLAGE, function(){ screen = Screen.VILLAGE; });
-  navBtn(c, 1, 4, 'الجيش', screen === Screen.ARMY, function(){ screen = Screen.ARMY; });
-  navBtn(c, 2, 4, 'الأبطال', screen === Screen.HEROES, function(){ screen = Screen.HEROES; });
-  navBtn(c, 3, 4, 'هجوم', false, function(){ startBattle(); });
-}
-
-// ---------- شاشات القرية والجيش والأبطال ----------
-function row(c, title, info, btn, sub, enabled, action) {
-  var top = rowY;
-  fc('#fceed2');
-  roundRect(c, 20, top, 360, 84, 14); c.fill();
-
-  fc('#4e3018');
-  p.textAlign = 'right';
-  fs(22);
-  c.fillText(title, 366, top + 32);
-  fs(15);
-  fc('#785a3c');
-  c.fillText(info, 366, top + 56);
-
-  var br = { x: 32, y: top + 14, w: 120, h: 56 };
-  fc(enabled ? '#8c3c1e' : '#a09687');
-  roundRect(c, br.x, br.y, br.w, br.h, 12); c.fill();
-  fc('#fff0d2');
-  p.textAlign = 'center';
-  fs(18);
-  c.fillText(btn, br.x + br.w / 2, top + 38);
-  if (sub) {
-    fs(12);
-    c.fillText(sub, br.x + br.w / 2, top + 56);
-  }
-
-  btns.push(new UiBtn(br, btn, enabled, action));
-  rowY += 94;
-  p.textAlign = 'left';
-}
-
-function drawVillage(c) {
-  rowY = 76;
-  for (var i = 0; i < BLD.length; i++) {
-    var b = BLD[i];
-    var l = lvl[b.id] || 1;
-    var info = b.res ? ('مستوى ' + l + ' · إنتاج ' + (2 * l) + '/ث') : ('مستوى ' + l + ' · يفتح الوحدات');
-    if (l >= 5) {
-      row(c, b.label, info, 'أقصى', '', false, function(){});
-    } else {
-      var cost = upgradeCost(b.id);
-      var sub = 'خشب ' + cost.WOOD + ' حجر ' + cost.STONE;
-      (function(bid){
-        row(c, b.label, info, 'ترقية', sub, canAfford(cost), function(){ upgrade(bid); });
-      })(b.id);
-    }
-  }
-}
-
-function drawArmy(c) {
-  rowY = 76;
-  for (var i = 0; i < U_ORDER.length; i++) {
-    var u = U_ORDER[i];
-    var def = U[u];
-    var locked = (lvl.BARRACKS || 1) < def.needBarracks;
-    var info = locked ? ('يحتاج ثكنة مستوى ' + def.needBarracks) : ('عندك ' + (army[u] || 0));
-    var parts = [];
-    for (var k in def.cost) parts.push(RES_LABEL[k] + ' ' + def.cost[k]);
-    var sub = parts.join(' ');
-    (function(uid){
-      row(c, def.label, info, 'تجنيد', sub, !locked && canAfford(def.cost), function(){ recruit(uid); });
-    })(u);
-  }
-}
-
-function drawHeroes(c) {
-  rowY = 76;
-  for (var i = 0; i < HERO.length; i++) {
-    var hr = HERO[i];
-    var isOwned = !!owned[hr.id];
-    if (!isOwned) {
-      (function(id, cost){
-        row(c, hr.label, hr.desc, 'شراء', cost + ' ذهب', (res.GOLD || 0) >= cost, function(){ buyHero(id); });
-      })(hr.id, hr.cost);
-    } else if (hero === hr.id) {
-      row(c, hr.label, hr.desc, 'مختار', '', false, function(){});
-    } else {
-      (function(id){
-        row(c, hr.label, hr.desc, 'اختيار', '', true, function(){ hero = id; });
-      })(hr.id);
-    }
-  }
-}
-
-// ---------- شاشة المعركة ----------
-function drawBattle(c) {
-  var gy = groundY();
-  drawBattleGround(c, gy);
-
-  var sorted = fighters.slice().sort(function(a, b){ return a.dy - b.dy; });
-  for (var i = 0; i < sorted.length; i++) drawFighter(c, sorted[i]);
-  drawShots(c);
-
-  // اسم الموجة وعناوين الجيشين
-  fc('#4e3018');
-  roundRect(c, lw / 2 - 62, 80, 124, 32, 16); c.fill();
-  fc('#fff0d2');
-  p.textAlign = 'center';
-  fs(17);
-  c.fillText('الموجة ' + wave, lw / 2, 102);
-
-  fs(15);
-  p.textAlign = 'left';
-  fc('#285ac8');
-  c.fillText('جيشك', 24, 102);
-  p.textAlign = 'right';
-  fc('#b82824');
-  c.fillText('العدو', lw - 24, 102);
-  p.textAlign = 'left';
-
-  if (battleOver) {
-    fc('rgba(30,18,8,0.667)');
-    c.fillRect(0, 0, lw, lh);
-    fc('#fff0d2');
-    p.textAlign = 'center';
-    fs(42);
-    var title = playerWon ? 'انتصار!' : (retreated ? 'انسحاب' : 'هزيمة');
-    c.fillText(title, lw / 2, lh / 2 - 20);
-    fs(16);
-    c.fillText(rewardText, lw / 2, lh / 2 + 20);
-    p.textAlign = 'left';
-    navBtn(c, 0, 1, 'متابعة', false, function(){ screen = Screen.VILLAGE; });
-  } else {
-    roundBtn(c, lw - 56, lh - 70, 38, 'انسحاب', function(){ finishBattle(false, true); });
-  }
-}
-
-function drawBattleGround(c, gy) {
-  // أبراج وأسوار بعيدة
-  fc('#d6aa6e');
-  c.fillRect(lw * 0.62, gy - 90, lw * 0.18, 86);
-  c.fillRect(lw * 0.82, gy - 70, lw * 0.13, 66);
+function triangle(c, x1, y1, x2, y2, x3, y3) {
   c.beginPath();
-  c.moveTo(lw * 0.62, gy - 90);
-  c.lineTo(lw * 0.71, gy - 110);
-  c.lineTo(lw * 0.80, gy - 90);
+  c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineTo(x3, y3);
   c.closePath(); c.fill();
+}
+
+function drawFrame() {
+  if (!ready) { requestAnimationFrame(drawFrame); return; }
+  var now = performance.now();
+  var dt = lastT === 0 ? 0 : Math.min((now - lastT) / 1000, 0.05);
+  lastT = now;
+  clock += dt;
+
+  if (inBattle && !battleOver) tickBattle(dt);
+  else produce(dt);
+
+  btns = [];
+  p.textBaseline = 'alphabetic';
+  drawSky(p);
+  p.save();
+  p.translate(-camX, 0);
+  drawWorld(p);
+  p.restore();
+  drawHud(p);
+  drawMenu(p);
+
+  requestAnimationFrame(drawFrame);
+}
+
+function drawSky(c) {
+  fc('#f6d6a0');
+  c.fillRect(0, 0, vw, vh);
+  fc('rgba(255,240,200,0.275)');
+  c.beginPath(); c.arc(vw * 0.82, 90, 40, 0, Math.PI * 2); c.fill();
+  fc('#fdf0c8');
+  c.beginPath(); c.arc(vw * 0.82, 90, 20, 0, Math.PI * 2); c.fill();
+  fc('rgba(255,250,235,0.667)');
+  for (var i = 0; i < 3; i++) {
+    var cx = ((vw * 0.1 + clock * 12 + i * 220) % (vw + 200)) - 100;
+    var cy = 70 + i * 30;
+    c.beginPath(); c.ellipse(cx, cy, 40, 8, 0, 0, Math.PI * 2); c.fill();
+  }
+}
+
+function drawWorld(c) {
+  var gy = groundY();
+
+  // جبال بعيدة متكررة لإحساس بالمساحة
+  fc('#deb47c');
+  for (var mx = 0; mx < worldW; mx += 260) triangle(c, mx, gy, mx + 180, gy - 120, mx + 360, gy);
 
   // الأرض
   fc('#c4965f');
-  c.fillRect(0, gy - 14, lw, 12);
+  c.fillRect(0, gy - 12, worldW, 10);
   fc('#966c40');
-  c.fillRect(0, gy - 2, lw, 8);
+  c.fillRect(0, gy - 2, worldW, 8);
   fc('#7a5634');
-  c.fillRect(0, gy + 6, lw, lh - gy);
+  c.fillRect(0, gy + 6, worldW, vh - gy);
 
-  // علامات السهام على الأرض
-  sc('rgba(60,35,15,0.353)', 2);
-  for (var i = 0; i < marks.length; i++) {
+  drawCastle(c, gy);
+  drawWall(c, gy);
+  for (var i = 0; i < towers.length; i++) drawTower(c, towers[i], gy);
+
+  var sorted = units.slice().sort(function(a, b){ return a.x - b.x; });
+  for (var j = 0; j < sorted.length; j++) drawUnit(c, sorted[j]);
+  drawShots(c);
+}
+
+function drawCastle(c, gy) {
+  // الأبراج الجانبية
+  fc('#b9a184');
+  c.fillRect(castleX - 10, gy - 108, 26, 108);
+  c.fillRect(castleX + 84, gy - 108, 26, 108);
+  fc('#8c3c1e');
+  triangle(c, castleX - 16, gy - 108, castleX + 3, gy - 136, castleX + 22, gy - 108);
+  triangle(c, castleX + 78, gy - 108, castleX + 97, gy - 136, castleX + 116, gy - 108);
+
+  // جسم القلعة
+  fc('#cbb59a');
+  c.fillRect(castleX, gy - 88, 100, 88);
+  fc('#b9a184');
+  for (var i = 0; i < 4; i++) c.fillRect(castleX + 4 + i * 26, gy - 98, 14, 12);
+
+  // الباب
+  fc('#5e3a1c');
+  roundRect(c, castleX + 38, gy - 42, 24, 42, 10); c.fill();
+
+  // النوافذ
+  fc('#4e3018');
+  c.fillRect(castleX + 14, gy - 74, 10, 14);
+  c.fillRect(castleX + 76, gy - 74, 10, 14);
+
+  // العلم
+  fc('#7a5634');
+  c.fillRect(castleX + 48, gy - 132, 4, 34);
+  fc('#bb2a24');
+  triangle(c, castleX + 52, gy - 132, castleX + 78, gy - 124, castleX + 52, gy - 116);
+}
+
+function drawWall(c, gy) {
+  var h = wallHeight();
+  var ratio = Math.max(0, Math.min(1, wallHp / maxWall()));
+
+  fc('#9a9aa0');
+  c.fillRect(wallX, gy - h, 26, h);
+  fc('#b0b0b8');
+  for (var i = 0; i < 3; i++) c.fillRect(wallX + i * 10, gy - h - 10, 7, 12);
+
+  // فتحات
+  fc('#6f6f78');
+  for (var j = 1; j < 4; j++) c.fillRect(wallX + 10, gy - h + j * (h / 4), 6, 8);
+
+  // شقوق لما السور يتضرب
+  if (ratio < 0.7) {
+    sc('rgba(60,40,25,0.6)', 2);
     c.beginPath();
-    c.moveTo(marks[i].x, marks[i].y);
-    c.lineTo(marks[i].x + 10, marks[i].y - 6);
+    c.moveTo(wallX + 4, gy - h * 0.55);
+    c.lineTo(wallX + 16, gy - h * 0.45);
+    c.lineTo(wallX + 8, gy - h * 0.3);
     c.stroke();
+    if (ratio < 0.4) {
+      c.beginPath();
+      c.moveTo(wallX + 20, gy - h * 0.8);
+      c.lineTo(wallX + 10, gy - h * 0.65);
+      c.lineTo(wallX + 22, gy - h * 0.5);
+      c.stroke();
+    }
   }
 }
 
-function drawFighter(c, f) {
-  if (f.hp <= 0) return;
-  var gy = groundY() + f.dy;
-  var dir = f.side === 0 ? 1 : -1;
-  var step = f.attacking ? 0 : Math.sin(f.phase) * 5;
+function drawTower(c, t, gy) {
+  var h = wallHeight() + 26;
+  fc('#b0b0b8');
+  c.fillRect(t.x - 9, gy - h, 18, h);
+  fc('#9a9aa0');
+  for (var i = 0; i < 2; i++) c.fillRect(t.x - 9 + i * 10, gy - h - 9, 7, 11);
+  fc('#6f6f78');
+  c.fillRect(t.x - 4, gy - h + 12, 8, 8);
+  fc('#8c3c1e');
+  triangle(c, t.x - 10, gy - h - 9, t.x, gy - h - 26, t.x + 10, gy - h - 9);
+}
 
-  // الظل
+function drawShots(c) {
+  for (var i = 0; i < shots.length; i++) {
+    var sh = shots[i];
+    var t = 1 - Math.max(0, Math.min(1, sh.life / 0.25));
+    var x = sh.fromX + (sh.toX - sh.fromX) * t;
+    var y = sh.y - Math.sin(t * Math.PI) * 10;
+    var dir = sh.toX > sh.fromX ? 1 : -1;
+    sc('#5a3c1e', 2);
+    c.beginPath(); c.moveTo(x - dir * 10, y + 3); c.lineTo(x, y); c.stroke();
+    fc('#cfd6de');
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x - dir * 5, y - 3); c.lineTo(x - dir * 5, y + 3);
+    c.closePath(); c.fill();
+  }
+}
+
+function drawUnit(c, f) {
+  if (f.hp <= 0) return;
+  var gy = groundY();
+  var dir = f.side === 0 ? 1 : -1;
+  var step = f.attacking ? 0 : Math.sin(f.phase) * 4;
+
   fc('rgba(40,22,10,0.275)');
-  c.beginPath(); c.ellipse(f.x, gy - 1, 16, 3, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.ellipse(f.x, gy - 1, 15, 3, 0, 0, Math.PI * 2); c.fill();
 
   c.save();
   c.translate(f.x, gy);
-  c.scale(dir * 1.15, 1.15);
+  c.scale(dir, 1);
   if (f.u === 'INF') drawInfantry(c, f, step);
   else if (f.u === 'ARC') drawArcher(c, f, step);
   else drawCavalry(c, f, step);
   c.restore();
 
-  // وميض الإصابة
   if (f.flash > 0) {
     FLASH = Math.min(0.85, f.flash * 7);
     c.save();
     c.translate(f.x, gy);
-    c.scale(dir * 1.15, 1.15);
+    c.scale(dir, 1);
     if (f.u === 'INF') drawInfantry(c, f, step);
     else if (f.u === 'ARC') drawArcher(c, f, step);
     else drawCavalry(c, f, step);
@@ -625,7 +551,6 @@ function drawFighter(c, f) {
   }
 }
 
-// ---------- الوحدات ----------
 function teamColors(side) {
   return side === 0
     ? { main:'#2f6fd0', dark:'#1b3f80', light:'#6fa2ef' }
@@ -634,8 +559,6 @@ function teamColors(side) {
 
 function drawInfantry(c, f, step) {
   var t = teamColors(f.side);
-
-  // الأرجل
   fc('#4a3524');
   c.fillRect(-7, -16 - Math.max(0, step) * 0.3, 5.5, 16 + Math.max(0, step) * 0.3);
   c.fillRect(1.5, -16 - Math.max(0, -step) * 0.3, 5.5, 16 + Math.max(0, -step) * 0.3);
@@ -643,13 +566,11 @@ function drawInfantry(c, f, step) {
   c.fillRect(-8, -3, 7, 3.5);
   c.fillRect(1, -3, 7, 3.5);
 
-  // الجسم
   fc(t.main);
   roundRect(c, -10, -40, 20, 26, 5); c.fill();
   fc(t.dark);
   c.fillRect(-10, -22, 20, 3.5);
 
-  // الدرع
   fc(t.dark);
   c.beginPath(); c.ellipse(-11, -30, 7, 11, 0, 0, Math.PI * 2); c.fill();
   fc(t.light);
@@ -657,7 +578,6 @@ function drawInfantry(c, f, step) {
   fc('#d9c07a');
   c.beginPath(); c.arc(-11, -30, 2, 0, Math.PI * 2); c.fill();
 
-  // الرأس والخوذة
   fc('#e9bd93');
   c.beginPath(); c.arc(0, -47, 6.5, 0, Math.PI * 2); c.fill();
   fc('#9aa3ad');
@@ -666,7 +586,6 @@ function drawInfantry(c, f, step) {
   fc(t.light);
   c.fillRect(-1.5, -57, 3, 9);
 
-  // السيف
   var a = f.attacking ? -0.15 : -0.9;
   var hx = 11, hy = -30;
   sc(t.main, 5);
@@ -679,8 +598,6 @@ function drawInfantry(c, f, step) {
 
 function drawArcher(c, f, step) {
   var t = teamColors(f.side);
-
-  // الأرجل
   fc('#4a3524');
   c.fillRect(-7, -16 - Math.max(0, step) * 0.3, 5.5, 16 + Math.max(0, step) * 0.3);
   c.fillRect(1.5, -16 - Math.max(0, -step) * 0.3, 5.5, 16 + Math.max(0, -step) * 0.3);
@@ -688,31 +605,24 @@ function drawArcher(c, f, step) {
   c.fillRect(-8, -3, 7, 3.5);
   c.fillRect(1, -3, 7, 3.5);
 
-  // الجعبة على الظهر
   fc('#6b4526');
   c.save();
   c.translate(-8, -32);
   c.rotate(-0.35);
   roundRect(c, -4, -12, 8, 22, 3); c.fill();
-  sc('#c8a06a', 1.6);
-  c.beginPath(); c.moveTo(-2, -12); c.lineTo(-2, -17); c.stroke();
-  c.beginPath(); c.moveTo(2, -12); c.lineTo(2, -17); c.stroke();
   c.restore();
 
-  // الجسم
   fc('#8a5a2e');
   roundRect(c, -9, -40, 18, 26, 5); c.fill();
   fc(t.main);
   c.fillRect(-9, -22, 18, 3.5);
 
-  // الرأس والقلنسوة
   fc('#e9bd93');
   c.beginPath(); c.arc(0, -47, 6.5, 0, Math.PI * 2); c.fill();
   fc(t.dark);
   c.beginPath(); c.arc(0, -49, 7.5, Math.PI, Math.PI * 2); c.fill();
   c.fillRect(-7.5, -50, 15, 2.5);
 
-  // القوس
   sc('#8a5a2e', 2.6);
   c.beginPath(); c.arc(9, -32, 14, -Math.PI / 2.4, Math.PI / 2.4); c.stroke();
   sc('#efe2c4', 1.2);
@@ -721,7 +631,6 @@ function drawArcher(c, f, step) {
   c.lineTo(9 + Math.cos(Math.PI / 2.4) * 14, -32 + Math.sin(Math.PI / 2.4) * 14);
   c.stroke();
 
-  // الذراع والسهم
   sc('#8a5a2e', 4.5);
   c.beginPath(); c.moveTo(4, -36); c.lineTo(11, -32); c.stroke();
   if (f.attacking) {
@@ -734,19 +643,15 @@ function drawCavalry(c, f, step) {
   var t = teamColors(f.side);
   var gallop = Math.sin(f.phase) * 3;
 
-  // أرجل الحصان
   fc('#5e3a1c');
   c.fillRect(-13, -14 - Math.max(0, gallop) * 0.4, 5, 14);
   c.fillRect(-6, -14 - Math.max(0, -gallop) * 0.4, 5, 14);
   c.fillRect(7, -14 - Math.max(0, -gallop) * 0.4, 5, 14);
   c.fillRect(13, -14 - Math.max(0, gallop) * 0.4, 5, 14);
 
-  // جسم الحصان
   fc('#7a4a24');
   c.beginPath(); c.ellipse(0, -24, 19, 11, 0, 0, Math.PI * 2); c.fill();
 
-  // الرقبة والرأس
-  fc('#7a4a24');
   c.beginPath();
   c.moveTo(14, -30); c.lineTo(24, -44); c.lineTo(30, -40); c.lineTo(20, -22);
   c.closePath(); c.fill();
@@ -754,15 +659,12 @@ function drawCavalry(c, f, step) {
   fc('#5e3a1c');
   c.beginPath(); c.moveTo(25, -49); c.lineTo(28, -54); c.lineTo(29, -48); c.closePath(); c.fill();
 
-  // الذيل
   sc('#5e3a1c', 3);
   c.beginPath(); c.moveTo(-18, -28); c.lineTo(-24, -18); c.stroke();
 
-  // السرج
   fc('#3a2a1c');
   roundRect(c, -6, -38, 14, 6, 2); c.fill();
 
-  // الفارس
   fc(t.main);
   roundRect(c, -5, -56, 13, 20, 4); c.fill();
   fc('#e9bd93');
@@ -772,7 +674,6 @@ function drawCavalry(c, f, step) {
   fc(t.light);
   c.fillRect(-0.5, -71, 3, 8);
 
-  // الرمح
   var a = f.attacking ? -0.1 : -0.75;
   sc('#8a5a2e', 2.6);
   c.beginPath();
@@ -781,23 +682,225 @@ function drawCavalry(c, f, step) {
   c.stroke();
 }
 
-function drawShots(c) {
-  if (shots.length === 0) return;
-  var gy = groundY();
-  for (var i = 0; i < shots.length; i++) {
-    var sh = shots[i];
-    var t = 1 - Math.max(0, Math.min(1, sh.life / 0.2));
-    var x = sh.fromX + (sh.toX - sh.fromX) * t;
-    var y = gy + sh.dy - 30 - Math.sin(t * Math.PI) * 12;
-    var dir = sh.toX > sh.fromX ? 1 : -1;
-    sc('#5a3c1e', 2);
-    c.beginPath(); c.moveTo(x - dir * 9, y + 3); c.lineTo(x, y); c.stroke();
-    fc('#cfd6de');
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x - dir * 5, y - 3);
-    c.lineTo(x - dir * 5, y + 3);
-    c.closePath(); c.fill();
+// ---------- الواجهة ----------
+function drawHud(c) {
+  fc('#4e3018');
+  c.fillRect(0, 0, vw, 44);
+
+  var slotW = 96, startX = 16;
+  for (var i = 0; i < Res.length; i++) {
+    var r = Res[i];
+    var x = startX + i * slotW;
+    drawResIcon(c, r, x + 12, 22);
+    fc('#fff0d2');
+    p.textAlign = 'left';
+    fs(16);
+    c.fillText(String(res[r] || 0), x + 26, 28);
+  }
+
+  // الموجة
+  fc('rgba(255,240,210,0.16)');
+  roundRect(c, vw / 2 - 46, 8, 92, 28, 14); c.fill();
+  fc('#fff0d2');
+  p.textAlign = 'center';
+  fs(15);
+  c.fillText('الموجة ' + wave, vw / 2, 27);
+
+  // السور
+  var bw = 130, bx = vw - bw - 24, by = 15;
+  p.textAlign = 'right';
+  fs(12);
+  c.fillText('السور', vw - 12, 27);
+  fc('rgba(0,0,0,0.35)');
+  roundRect(c, bx - 46, by, bw, 14, 7); c.fill();
+  var ratio = Math.max(0, Math.min(1, wallHp / maxWall()));
+  fc(ratio > 0.5 ? '#78aa3c' : (ratio > 0.25 ? '#d8a020' : '#bb2a24'));
+  roundRect(c, bx - 46, by, Math.max(2, bw * ratio), 14, 7); c.fill();
+  p.textAlign = 'left';
+}
+
+function drawResIcon(c, r, x, y) {
+  if (r === 'GOLD') {
+    fc('#e6b428');
+    c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); c.fill();
+    fc('#a06e14');
+    c.beginPath(); c.arc(x, y, 3.5, 0, Math.PI * 2); c.fill();
+  } else if (r === 'WOOD') {
+    fc('#8c5a2d');
+    roundRect(c, x - 9, y - 5, 18, 11, 3); c.fill();
+  } else if (r === 'STONE') {
+    fc('#96969b');
+    roundRect(c, x - 9, y - 6, 18, 12, 4); c.fill();
+  } else {
+    fc('#78aa3c');
+    c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); c.fill();
+    fc('#5a8228');
+    c.beginPath(); c.arc(x, y, 3.5, 0, Math.PI * 2); c.fill();
+  }
+}
+
+function navBtn(c, i, n, label, active, action) {
+  var gap = 8;
+  var bw = 104;
+  var left = 14 + i * (bw + gap);
+  var rect = { x: left, y: vh - 52, w: bw, h: 40 };
+  fc(active ? '#8c3c1e' : 'rgba(100,66,36,0.9)');
+  roundRect(c, rect.x, rect.y, rect.w, rect.h, 10); c.fill();
+  fc('#fff0d2');
+  p.textAlign = 'center';
+  fs(15);
+  c.fillText(label, rect.x + rect.w / 2, rect.y + 26);
+  p.textAlign = 'left';
+  btns.push(new UiBtn(rect, true, action));
+}
+
+function card(c, col, row, title, info, btn, enabled, action) {
+  var x = 14 + col * 202;
+  var y = 60 + row * 50;
+  var w = 196, h = 44;
+  fc('#fceed2');
+  roundRect(c, x, y, w, h, 10); c.fill();
+
+  fc('#4e3018');
+  p.textAlign = 'right';
+  fs(15);
+  c.fillText(title, x + w - 10, y + 19);
+  fc('#785a3c');
+  fs(11);
+  c.fillText(info, x + w - 10, y + 35);
+
+  var br = { x: x + 8, y: y + 8, w: 66, h: 28 };
+  fc(enabled ? '#8c3c1e' : '#a09687');
+  roundRect(c, br.x, br.y, br.w, br.h, 9); c.fill();
+  fc('#fff0d2');
+  p.textAlign = 'center';
+  fs(12);
+  c.fillText(btn, br.x + br.w / 2, br.y + 19);
+  p.textAlign = 'left';
+  btns.push(new UiBtn(br, enabled, action));
+}
+
+function upgradeBuilding(which) {
+  var lvl = which === 'FARM' ? farmLvl : which === 'LUMBER' ? lumberLvl : which === 'QUARRY' ? quarryLvl : mineLvl;
+  if (lvl >= 5) return;
+  var cost = { WOOD: 60 * lvl, STONE: 40 * lvl };
+  if (!canAfford(cost)) return;
+  pay(cost);
+  if (which === 'FARM') farmLvl++;
+  else if (which === 'LUMBER') lumberLvl++;
+  else if (which === 'QUARRY') quarryLvl++;
+  else mineLvl++;
+}
+
+function drawMenu(c) {
+  if (inBattle) {
+    if (battleOver) {
+      fc('rgba(30,18,8,0.667)');
+      c.fillRect(0, 0, vw, vh);
+      fc('#fff0d2');
+      p.textAlign = 'center';
+      fs(40);
+      c.fillText(playerWon ? 'انتصار!' : (rewardText === 'انسحبت من المعركة' ? 'انسحاب' : 'هزيمة'), vw / 2, vh / 2 - 16);
+      fs(16);
+      c.fillText(rewardText, vw / 2, vh / 2 + 22);
+      p.textAlign = 'left';
+      var r2 = { x: vw / 2 - 90, y: vh / 2 + 46, w: 180, h: 42 };
+      fc('#8c3c1e');
+      roundRect(c, r2.x, r2.y, r2.w, r2.h, 12); c.fill();
+      fc('#fff0d2');
+      p.textAlign = 'center';
+      fs(16);
+      c.fillText('متابعة', r2.x + r2.w / 2, r2.y + 27);
+      p.textAlign = 'left';
+      btns.push(new UiBtn(r2, true, function(){ inBattle = false; battleOver = false; menu = 0; }));
+    } else {
+      var cx = vw - 52, cy = vh - 56, rr = 34;
+      fc('rgba(140,60,30,0.9)');
+      c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.fill();
+      sc('#e6aa6e', 3);
+      c.beginPath(); c.arc(cx, cy, rr, 0, Math.PI * 2); c.stroke();
+      fc('#fff0d2');
+      p.textAlign = 'center';
+      fs(13);
+      c.fillText('انسحاب', cx, cy + 5);
+      p.textAlign = 'left';
+      btns.push(new UiBtn({ x: cx - rr, y: cy - rr, w: rr * 2, h: rr * 2 }, true, function(){ finishBattle(false, true); }));
+    }
+    return;
+  }
+
+  navBtn(c, 0, 4, 'القلعة', menu === 0, function(){ menu = 0; });
+  navBtn(c, 1, 4, 'الجيش', menu === 1, function(){ menu = 1; });
+  navBtn(c, 2, 4, 'الأبطال', menu === 2, function(){ menu = 2; });
+  navBtn(c, 3, 4, 'هجوم', false, function(){ startBattle(); });
+
+  if (menu === 0) {
+    // السور
+    var wallMax = maxWall();
+    if (wallLvl >= 5) {
+      card(c, 0, 0, 'السور', 'مستوى 5 · ' + Math.round(wallHp) + '/' + wallMax, 'أقصى', false, function(){});
+    } else {
+      card(c, 0, 0, 'السور', 'مستوى ' + wallLvl + ' · ' + Math.round(wallHp) + '/' + wallMax + ' · خشب ' + (80 * wallLvl) + ' حجر ' + (60 * wallLvl),
+        'ترقية', canAfford({ WOOD: 80 * wallLvl, STONE: 60 * wallLvl }), function(){ upgradeWall(); });
+    }
+    // البرج
+    var cap = Math.min(wallLvl, 4);
+    if (towers.length >= cap) {
+      card(c, 1, 0, 'برج', towers.length + '/' + cap + ' مكتمل', 'أقصى', false, function(){});
+    } else {
+      card(c, 1, 0, 'برج', towers.length + '/' + cap + ' · خشب 60 حجر ' + (90 + 40 * towers.length),
+        'بناء', canAfford({ WOOD: 60, STONE: 90 + 40 * towers.length }), function(){ buildTower(); });
+    }
+    // إصلاح
+    card(c, 0, 1, 'إصلاح السور', '+50 · ذهب 30', 'إصلاح',
+      wallHp < maxWall() && (res.GOLD || 0) >= 30, function(){ repairWall(); });
+
+    // المباني
+    var blds = [
+      { id:'FARM',   label:'مزرعة', lvl:function(){ return farmLvl; } },
+      { id:'LUMBER', label:'حطابة', lvl:function(){ return lumberLvl; } },
+      { id:'QUARRY', label:'محجر',  lvl:function(){ return quarryLvl; } },
+      { id:'MINE',   label:'منجم',  lvl:function(){ return mineLvl; } }
+    ];
+    for (var i = 0; i < blds.length; i++) {
+      var b = blds[i];
+      var l = b.lvl();
+      var col = i % 2, row = 2 + Math.floor(i / 2);
+      if (l >= 5) {
+        card(c, col, row, b.label, 'مستوى 5 · إنتاج ' + (2 * l) + '/ث', 'أقصى', false, function(){});
+      } else {
+        (function(id, lv){
+          card(c, col, row, b.label, 'مستوى ' + lv + ' · ' + (2 * lv) + '/ث · خشب ' + (60 * lv) + ' حجر ' + (40 * lv),
+            'ترقية', canAfford({ WOOD: 60 * lv, STONE: 40 * lv }), function(){ upgradeBuilding(id); });
+        })(b.id, l);
+      }
+    }
+  } else if (menu === 1) {
+    for (var u = 0; u < U_ORDER.length; u++) {
+      var uid = U_ORDER[u], def = U[uid];
+      var locked = barracksLvl < def.needBarracks;
+      var parts = [];
+      for (var k in def.cost) parts.push(RES_LABEL[k] + ' ' + def.cost[k]);
+      var info = locked ? ('يحتاج ثكنة مستوى ' + def.needBarracks) : ('عندك ' + (army[uid] || 0) + ' · ' + parts.join(' '));
+      (function(id, dfn, lk){
+        card(c, u % 2, Math.floor(u / 2), dfn.label, info, 'تجنيد',
+          !lk && canAfford(dfn.cost), function(){ recruit(id); });
+      })(uid, def, locked);
+    }
+  } else {
+    for (var h = 0; h < HERO.length; h++) {
+      var hr = HERO[h];
+      var isOwned = !!owned[hr.id];
+      var lbl = isOwned ? (hero === hr.id ? 'مختار' : 'اختيار') : 'شراء';
+      var en = isOwned ? (hero !== hr.id) : ((res.GOLD || 0) >= hr.cost);
+      (function(id, cost, own){
+        card(c, h % 2, Math.floor(h / 2), hr.label, hr.desc + ' · ' + cost + ' ذهب', lbl,
+          own ? (hero !== id) : ((res.GOLD || 0) >= cost),
+          function(){
+            if (owned[id]) hero = id; else buyHero(id);
+          });
+      })(hr.id, hr.cost, isOwned);
+    }
   }
 }
 

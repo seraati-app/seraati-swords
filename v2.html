@@ -754,28 +754,33 @@ function navBtn(c, i, n, label, active, action) {
   btns.push(new UiBtn(rect, true, action));
 }
 
+function textFit(c, text, x, y, maxW, size, align) {
+  var sz = size;
+  fs(sz);
+  while (sz > 8 && c.measureText(text).width > maxW) { sz -= 0.5; fs(sz); }
+  p.textAlign = align;
+  c.fillText(text, x, y);
+}
+
 function card(c, col, row, title, info, btn, enabled, action) {
-  var x = 14 + col * 202;
-  var y = 60 + row * 50;
-  var w = 196, h = 44;
+  var w = 238, h = 50;
+  var x = vw - 14 - w - col * (w + 8);
+  var y = 58 + row * 56;
   fc('#fceed2');
   roundRect(c, x, y, w, h, 10); c.fill();
 
   fc('#4e3018');
-  p.textAlign = 'right';
-  fs(15);
-  c.fillText(title, x + w - 10, y + 19);
+  textFit(c, title, x + w - 10, y + 20, w - 92, 14, 'right');
   fc('#785a3c');
-  fs(11);
-  c.fillText(info, x + w - 10, y + 35);
+  textFit(c, info, x + w - 10, y + 37, w - 92, 11, 'right');
 
-  var br = { x: x + 8, y: y + 8, w: 66, h: 28 };
+  var br = { x: x + 8, y: y + 10, w: 70, h: 30 };
   fc(enabled ? '#8c3c1e' : '#a09687');
   roundRect(c, br.x, br.y, br.w, br.h, 9); c.fill();
   fc('#fff0d2');
   p.textAlign = 'center';
   fs(12);
-  c.fillText(btn, br.x + br.w / 2, br.y + 19);
+  c.fillText(btn, br.x + br.w / 2, br.y + 20);
   p.textAlign = 'left';
   btns.push(new UiBtn(br, enabled, action));
 }
@@ -838,21 +843,21 @@ function drawMenu(c) {
     // السور
     var wallMax = maxWall();
     if (wallLvl >= 5) {
-      card(c, 0, 0, 'السور', 'مستوى 5 · ' + Math.round(wallHp) + '/' + wallMax, 'أقصى', false, function(){});
+      card(c, 0, 0, 'السور 5', Math.round(wallHp) + '/' + wallMax, 'أقصى', false, function(){});
     } else {
-      card(c, 0, 0, 'السور', 'مستوى ' + wallLvl + ' · ' + Math.round(wallHp) + '/' + wallMax + ' · خشب ' + (80 * wallLvl) + ' حجر ' + (60 * wallLvl),
+      card(c, 0, 0, 'السور ' + wallLvl, Math.round(wallHp) + '/' + wallMax + ' · خشب ' + (80 * wallLvl) + ' · حجر ' + (60 * wallLvl),
         'ترقية', canAfford({ WOOD: 80 * wallLvl, STONE: 60 * wallLvl }), function(){ upgradeWall(); });
     }
     // البرج
     var cap = Math.min(wallLvl, 4);
     if (towers.length >= cap) {
-      card(c, 1, 0, 'برج', towers.length + '/' + cap + ' مكتمل', 'أقصى', false, function(){});
+      card(c, 1, 0, 'برج ' + towers.length + '/' + cap, 'مكتمل', 'أقصى', false, function(){});
     } else {
-      card(c, 1, 0, 'برج', towers.length + '/' + cap + ' · خشب 60 حجر ' + (90 + 40 * towers.length),
+      card(c, 1, 0, 'برج ' + towers.length + '/' + cap, 'خشب 60 · حجر ' + (90 + 40 * towers.length),
         'بناء', canAfford({ WOOD: 60, STONE: 90 + 40 * towers.length }), function(){ buildTower(); });
     }
     // إصلاح
-    card(c, 0, 1, 'إصلاح السور', '+50 · ذهب 30', 'إصلاح',
+    card(c, 0, 1, 'إصلاح السور', '+50 · 30 ذهب', 'إصلاح',
       wallHp < maxWall() && (res.GOLD || 0) >= 30, function(){ repairWall(); });
 
     // المباني
@@ -867,10 +872,10 @@ function drawMenu(c) {
       var l = b.lvl();
       var col = i % 2, row = 2 + Math.floor(i / 2);
       if (l >= 5) {
-        card(c, col, row, b.label, 'مستوى 5 · إنتاج ' + (2 * l) + '/ث', 'أقصى', false, function(){});
+        card(c, col, row, b.label + ' 5', (2 * l) + '/ث', 'أقصى', false, function(){});
       } else {
         (function(id, lv){
-          card(c, col, row, b.label, 'مستوى ' + lv + ' · ' + (2 * lv) + '/ث · خشب ' + (60 * lv) + ' حجر ' + (40 * lv),
+          card(c, col, row, b.label + ' ' + lv, (2 * lv) + '/ث · خشب ' + (60 * lv) + ' · حجر ' + (40 * lv),
             'ترقية', canAfford({ WOOD: 60 * lv, STONE: 40 * lv }), function(){ upgradeBuilding(id); });
         })(b.id, l);
       }
@@ -881,7 +886,7 @@ function drawMenu(c) {
       var locked = barracksLvl < def.needBarracks;
       var parts = [];
       for (var k in def.cost) parts.push(RES_LABEL[k] + ' ' + def.cost[k]);
-      var info = locked ? ('يحتاج ثكنة مستوى ' + def.needBarracks) : ('عندك ' + (army[uid] || 0) + ' · ' + parts.join(' '));
+      var info = locked ? ('يحتاج ثكنة ' + def.needBarracks) : ((army[uid] || 0) + ' · ' + parts.join(' · '));
       (function(id, dfn, lk){
         card(c, u % 2, Math.floor(u / 2), dfn.label, info, 'تجنيد',
           !lk && canAfford(dfn.cost), function(){ recruit(id); });
@@ -894,7 +899,7 @@ function drawMenu(c) {
       var lbl = isOwned ? (hero === hr.id ? 'مختار' : 'اختيار') : 'شراء';
       var en = isOwned ? (hero !== hr.id) : ((res.GOLD || 0) >= hr.cost);
       (function(id, cost, own){
-        card(c, h % 2, Math.floor(h / 2), hr.label, hr.desc + ' · ' + cost + ' ذهب', lbl,
+        card(c, h % 2, Math.floor(h / 2), hr.label, hr.desc + ' · ' + cost, lbl,
           own ? (hero !== id) : ((res.GOLD || 0) >= cost),
           function(){
             if (owned[id]) hero = id; else buyHero(id);

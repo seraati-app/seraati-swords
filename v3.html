@@ -336,8 +336,8 @@ function tickBattle(dt) {
   var focus = mine ? mine.x : castleX;
   var lane = mine ? mine.lane : 2;
   var fp2 = isoOf(focus, lane);
-  var tx = vw * 0.42 - fp2.x * cam.z;
-  var ty = vh * 0.68 - fp2.y * cam.z;
+  var tx = vw * 0.52 - fp2.x * cam.z;
+  var ty = vh * 0.56 - fp2.y * cam.z;
   if (followT <= 0) {
     cam.x += (tx - cam.x) * Math.min(1, dt * 4);
     cam.y += (ty - cam.y) * Math.min(1, dt * 4);

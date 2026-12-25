@@ -1759,9 +1759,11 @@ function init() {
     rock: HEX + 'decoration/nature/rock_single_A.gltf'
   };
   const keys = Object.keys(urls);
+  window.__dbg = { stage: 'loading', loaded: [], err: null };
+  window.addEventListener('error', function (e) { if (window.__dbg) window.__dbg.err2 = String(e.message); });
   Promise.all(keys.map(function (k) { return load(urls[k]); })).then(function (res) {
     const g = {};
-    keys.forEach(function (k, i) { g[k] = res[i] ? res[i].scene : null; });
+    keys.forEach(function (k, i) { g[k] = res[i] ? res[i].scene : null; if (res[i]) window.__dbg.loaded.push(k); });
     try {
       if (g.knight) {
         K.parts = partList(g.knight);
@@ -1777,9 +1779,13 @@ function init() {
       ['castle', 'tower', 'towerBase', 'wall', 'gate', 'flag', 'tent', 'tree', 'rock'].forEach(function (k) {
         if (g[k]) scenery[k] = g[k];
       });
+      window.__dbg.stage = 'scenery';
       buildScenery(scenery);
+      window.__dbg.stage = 'done';
       ready = true;
     } catch (e) {
+      window.__dbg.err = String(e && e.message || e);
+      window.__dbg.stage = 'error';
       ready = false;
     }
   });

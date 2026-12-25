@@ -467,8 +467,8 @@ function triangle(c, x1, y1, x2, y2, x3, y3) {
 function updateCam(dt) {
   if (followT > 0) { followT -= dt; return; }
   var fighting = inBattle && !battleOver;
-  var midG = castleX + 100;
-  var zWant = 0.72;
+  var midG = -2;
+  var zWant = 0.66;
   var ax = 0.40, ay = 0.50;
   if (fighting) {
     var lead = wallX;
@@ -482,7 +482,7 @@ function updateCam(dt) {
     midG = (wallX + lead) / 2 - 20;
     ax = 0.5; ay = 0.55;
   }
-  var fp = isoOf(midG, fighting ? 1.5 : 2.0);
+  var fp = isoOf(midG, fighting ? 1.5 : 1.15);
   var tx = vw * ax - fp.x * zWant;
   var ty = vh * ay - fp.y * zWant;
   var kk = Math.min(1, dt * 5);
@@ -615,6 +615,7 @@ function drawWorld(c) {
   drawGroundDetail(c);
   drawDecorBack(c);
   drawCourtyard(c);
+  drawCourtyardProps(c);
   drawWallBack(c);
   drawCastle(c);
   drawWall(c);
@@ -676,6 +677,17 @@ function drawCourtyard(c) {
     var u = (q + 1) / 6;
     var P1 = isoPt(campBackX + (gx0 - campBackX) * u, campY0), P2 = isoPt(campBackX + (gx0 - campBackX) * u, campY1);
     c.beginPath(); c.moveTo(P1.x, P1.y); c.lineTo(P2.x, P2.y); c.stroke();
+  }
+}
+
+function drawCourtyardProps(c) {
+  tent(c, 0.4, -2.2, '#c9a86b');
+  tent(c, 1.5, 9.6, '#b9b264');
+  tent(c, 2.9, 9.0, '#c9a86b');
+  var crates = [[3.35, -1.6, 15], [3.45, -0.9, 11], [3.2, -2.3, 12], [3.5, 9.9, 13]];
+  for (var i = 0; i < crates.length; i++) {
+    var q = crates[i];
+    isoBlock(c, q[0], q[1], 0.5, 0.5, q[2], '#c69a5e', '#a97f45', '#8d6733');
   }
 }
 

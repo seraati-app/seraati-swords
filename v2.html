@@ -111,14 +111,14 @@ function startBattle(){
   for (var i=0;i<UNITS.length;i++){
     var u = UNITS[i], n = army[u.id]||0;
     for (var k=0;k<n;k++){
-      fighters.push({u:u.id, side:0, x:60*S + Math.random()*40*S, hp:u.hp, maxHp:u.hp, dmg:u.dmg*heroDmg(u.id), cd:0});
+      fighters.push({u:u.id, side:0, x:60*S + (i*3+k)*14*S + Math.random()*10*S, hp:u.hp, maxHp:u.hp, dmg:u.dmg*heroDmg(u.id), cd:0});
     }
   }
   var count = 3 + wave*2;
   for (var j=0;j<count;j++){
     var e = UNITS[Math.floor(Math.random()*UNITS.length)];
     var ehp = e.hp * (1 + wave*0.1);
-    fighters.push({u:e.id, side:1, x:W - 60*S - Math.random()*40*S, hp:ehp, maxHp:ehp, dmg:e.dmg*(1+wave*0.05), cd:0});
+    fighters.push({u:e.id, side:1, x:W - 60*S - j*16*S - Math.random()*10*S, hp:ehp, maxHp:ehp, dmg:e.dmg*(1+wave*0.05), cd:0});
   }
   battleOver = false; screenName = 'BATTLE';
 }

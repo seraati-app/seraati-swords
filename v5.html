@@ -1866,13 +1866,16 @@ function projectIso(ix, iy) {
   const gy = (iy / 16 - ix / 32) / 2;
   const v = new THREE.Vector3(gy * 1.5, 1.7, gameZ(gx * 60));
   v.project(camera);
-  return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  return { x: (v.x * 0.5 + 0.5) * window.innerWidth * dpr, y: (-v.y * 0.5 + 0.5) * window.innerHeight * dpr };
 }
 
 window.SW3 = {
   init: init, update: update, render: render, projectIso: projectIso, resize: resize,
   get cam() { return camera; }, get look() { return lookAt; }, get ready() { return ready; }
 };
+window.addEventListener('resize', function () { try { resize(); } catch (e) {} });
+init();
 
 </script>
 </body>

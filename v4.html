@@ -1849,11 +1849,11 @@ function update(dt) {
   if (fighting) {
     for (let i = 0; i < list.length; i++) if (list[i].side === 0) leadZ = Math.max(leadZ, gameZ(list[i].x));
   }
-  const targetPos = fighting ? tmpV.set(-15, 3.3, leadZ - 11) : tmpV.set(0, 9.4, -5);
+  const targetPos = fighting ? tmpV.set(-7.5, 2.7, leadZ - 6.5) : tmpV.set(0, 9.4, -5);
   camBase.lerp(targetPos, Math.min(1, dt * 3));
   camera.position.copy(camBase);
   camera.position.x += Math.sin(t * 0.35) * 0.22;
-  const lookTarget = fighting ? new THREE.Vector3(1, 2.2, leadZ + 11) : new THREE.Vector3(0, 2.3, -16.5);
+  const lookTarget = fighting ? new THREE.Vector3(2.5, 1.7, leadZ + 9) : new THREE.Vector3(0, 2.3, -16.5);
   lookAt.lerp(lookTarget, Math.min(1, dt * 3));
   camera.lookAt(lookAt);
 }

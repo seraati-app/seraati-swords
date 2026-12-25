@@ -562,7 +562,7 @@ function drawWorld(c) {
     for (var gy = -12; gy <= 18; gy++) {
       var pt = isoPt(gx, gy);
       var v = hash2(gx, gy);
-      var base = v > 0.66 ? '#e3bf8b' : (v > 0.33 ? '#dcb583' : '#e8c795');
+      var base = v > 0.66 ? '#e0bb87' : (v > 0.33 ? '#dab27f' : '#e4c28f');
       p.fillStyle = base;
       c.beginPath();
       c.moveTo(pt.x, pt.y);
@@ -814,6 +814,17 @@ function drawGroundDetail(c) {
     c.beginPath(); c.ellipse(pt.x - 0.8, pt.y - 0.7, 1.4, 0.8, 0, 0, Math.PI * 2); c.fill();
   }
 
+  // خطوط رمل خفيفة
+  for (var r = 0; r < 48; r++) {
+    var ra = hash2(r + 411, 13), rb = hash2(29, r + 421);
+    var rp = isoPt(-6 + ra * 44, -9 + rb * 25);
+    p.strokeStyle = 'rgba(178,144,100,0.16)';
+    p.lineWidth = 1.4;
+    c.beginPath();
+    c.ellipse(rp.x, rp.y, 12 + ra * 14, 3 + rb * 2.5, 0, 0.1, Math.PI - 0.1);
+    c.stroke();
+  }
+
   for (var j = 0; j < 60; j++) {
     var a2 = hash2(j + 55, 3), b2 = hash2(21, j + 71);
     var p2 = isoPt(-4 + a2 * 42, -8 + b2 * 24);
@@ -862,6 +873,9 @@ function drawDecorBack(c) {
 }
 
 function drawDecorFront(c) {
+  isoBlock(c, 4.7, -0.9, 0.55, 0.55, 16, '#c9a877', '#b3905f', '#9a7a4d');
+  isoBlock(c, 5.3, -0.5, 0.5, 0.5, 12, '#d3b485', '#bd9c6b', '#a3835a');
+  isoBlock(c, 4.9, -1.5, 0.45, 0.45, 10, '#bf9a6b', '#a98a5c', '#8f7350');
   tent(c, 2.4, -1.8, '#2f5f9e');
   palm(c, 1.2, -2.6);
   palm(c, 6.4, 10.4);

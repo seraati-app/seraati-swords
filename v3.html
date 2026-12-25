@@ -466,10 +466,21 @@ function triangle(c, x1, y1, x2, y2, x3, y3) {
 function updateCam(dt) {
   if (followT > 0) { followT -= dt; return; }
   var fighting = inBattle && !battleOver;
-  var midG = fighting ? castleX + 300 : castleX + 190;
-  var zWant = fighting ? 0.62 : 0.82;
-  var ax = fighting ? 0.5 : 0.33;
-  var ay = fighting ? 0.58 : 0.50;
+  var midG = castleX + 190;
+  var zWant = 0.82;
+  var ax = 0.33, ay = 0.50;
+  if (fighting) {
+    var lead = wallX;
+    for (var q = 0; q < units.length; q++) {
+      var u = units[q];
+      if (u.side === 0 && u.hp > 0 && u.x > lead) lead = u.x;
+    }
+    var spanG = (lead - wallX) / PX_PER_TILE;
+    var pxSpan = spanG * (TILE_W / 2) + 300;
+    zWant = Math.max(0.52, Math.min(0.72, vw * 0.92 / pxSpan));
+    midG = (wallX + lead) / 2 - 20;
+    ax = 0.5; ay = 0.55;
+  }
   var fp = isoOf(midG, fighting ? 1.5 : 2.0);
   var tx = vw * ax - fp.x * zWant;
   var ty = vh * ay - fp.y * zWant;

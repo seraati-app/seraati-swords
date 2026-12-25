@@ -1607,7 +1607,7 @@ function garrison() {
   const list = [];
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 12; c++) {
-      list.push({ side: 0, hp: 1, bx: (c - 5.5) * 1.15, wz: -8 - r * 1.75 });
+      list.push({ side: 0, hp: 1, bx: (c - 5.5) * 1.7, wz: -8 - r * 2.0 });
     }
   }
   return list;
@@ -1618,7 +1618,8 @@ function partList(root) {
   root.updateMatrixWorld(true);
   root.traverse(function (o) {
     if (o.isMesh || o.isSkinnedMesh) {
-      out.push({ geo: o.geometry, mat: o.material, local: o.matrixWorld.clone() });
+      const isSkinned = !!o.isSkinnedMesh;
+      out.push({ geo: o.geometry, mat: o.material, local: isSkinned ? new THREE.Matrix4() : o.matrixWorld.clone() });
     }
   });
   return out;
@@ -1767,12 +1768,12 @@ function init() {
     try {
       if (g.knight) {
         K.parts = partList(g.knight);
-        K.s = 1.95 / bboxOf(g.knight).y;
+        K.s = 1.7 / bboxOf(g.knight).y;
         makeInstances(K);
       }
       if (g.skel) {
         S.parts = partList(g.skel);
-        S.s = 1.95 / bboxOf(g.skel).y;
+        S.s = 1.7 / bboxOf(g.skel).y;
         makeInstances(S);
       }
       const scenery = {};
@@ -1801,7 +1802,7 @@ function update(dt) {
     } else {
       list = garrison();
     }
-    const offs = [[-0.56, -0.34], [0.56, -0.34], [-0.56, 0.46], [0.56, 0.46]];
+    const offs = [[-0.42, -0.30], [0.42, -0.30], [-0.42, 0.34], [0.42, 0.34]];
     let nk = 0, ns = 0;
     for (let i = 0; i < list.length; i++) {
       const u = list[i];
@@ -1840,11 +1841,11 @@ function update(dt) {
     }
   }
   const targetPos = OV ? tmpV.set(OV[0], OV[1], OV[2])
-    : (fighting ? tmpV.set(-6, 3.4, leadZ - 9) : tmpV.set(0, 5.5, 6));
+    : (fighting ? tmpV.set(-6, 3.4, leadZ - 9) : tmpV.set(0, 9, 18));
   camBase.lerp(targetPos, Math.min(1, dt * 2.5));
   camera.position.copy(camBase);
   const lookTarget = OV ? new THREE.Vector3(OV[3], OV[4], OV[5])
-    : (fighting ? new THREE.Vector3(2, 2.2, leadZ + 10) : new THREE.Vector3(0, 3.2, -28));
+    : (fighting ? new THREE.Vector3(2, 2.2, leadZ + 10) : new THREE.Vector3(0, 3, -28));
   lookAt.lerp(lookTarget, Math.min(1, dt * 2.5));
   camera.lookAt(lookAt);
 }
